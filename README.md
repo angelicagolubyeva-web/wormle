@@ -11,7 +11,20 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 
 ## Playing
 
-`/wormle` starts a game. Options: `language`, `level` (easy or hard) and `theme` (overrides level). Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it.
+| Command | Game |
+| --- | --- |
+| `/wormle` | English |
+| `/wormle-german`, `/wormle-russian`, `/wormle-ukrainian` | Same, in that language |
+| `/wormle-theme` | Pick a theme (music, animals, food...). Optional `language`, English by default |
+| `/wormle-puzzle` | Pick a letter puzzle (double letters, a letter used 3 times...). Optional `language` |
+
+Every command answers with **Easy**, **Medium** and **Hard** buttons:
+
+- 🟢 Easy: the most common words
+- 🟡 Medium: less common words
+- 🔴 Hard: rare words, and every green or yellow letter must be used in the next guess
+
+Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it. After changing commands, themes or languages, run `npm run deploy`.
 
 ## Files
 

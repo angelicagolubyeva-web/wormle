@@ -1,6 +1,6 @@
 // The rules of Wormle, with no Discord code in them.
 
-const { LANGUAGES, THEMES, GUESSABLE } = require('./languages');
+const { LANGUAGES, THEMES, GUESSABLE, RANK } = require('./languages');
 
 const WORD_LENGTH = 5;
 const MAX_GUESSES = 6;
@@ -17,12 +17,39 @@ function randomItem(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+// Every answer for a language or theme, most common word first.
+function allAnswers(language, theme) {
+  if (theme) {
+    const list = THEMES[theme]?.words[language];
+    if (!list) return undefined;
+    // Words missing from the frequency list count as the rarest.
+    const rank = word => RANK[language].get(word) ?? Infinity;
+    return [...list].sort((a, b) => rank(a) - rank(b));
+  }
+  const words = LANGUAGES[language]?.words;
+  return words && [...words.easy, ...words.hard];
+}
+
+// The part of a list (most common first) that a level plays with.
+// Big lists are cut in thirds. Short theme lists would leave too few words
+// per level, so there easy is the common half, hard the rare half, and
+// medium the middle half.
+const LEVEL_PARTS = {
+  big: { easy: [0, 1 / 3], medium: [1 / 3, 2 / 3], hard: [2 / 3, 1] },
+  small: { easy: [0, 1 / 2], medium: [1 / 4, 3 / 4], hard: [1 / 2, 1] },
+};
+
+function levelSlice(list, level) {
+  const parts = list.length >= 300 ? LEVEL_PARTS.big : LEVEL_PARTS.small;
+  const [from, to] = parts[level] ?? parts.medium;
+  return list.slice(Math.floor(list.length * from), Math.ceil(list.length * to));
+}
+
 // The list of possible answers for these settings, or undefined if none.
 function answerList({ language, level, theme }) {
-  const list = theme
-    ? THEMES[theme]?.words[language]
-    : LANGUAGES[language]?.words[level];
-  return list?.length ? list : undefined;
+  const list = allAnswers(language, theme);
+  if (!list?.length) return undefined;
+  return levelSlice(list, level);
 }
 
 // Create a new game object. Returns null if there are no words available.
@@ -98,6 +125,31 @@ function normalizeGuess(text, language) {
   return LANGUAGES[language].normalize?.(guess) ?? guess;
 }
 
+// Hard level: a guess must keep every green letter in its spot and use
+// every yellow letter. Returns what the guess misses, or null if it's fine.
+// Checking the last guess is enough, because it had to follow the same rule.
+function missedHint(game, guess) {
+  const last = game.guesses.at(-1);
+  if (!last) return null;
+
+  const states = scoreGuess(last, game.word);
+  const needed = {};
+
+  for (let i = 0; i < WORD_LENGTH; i++) {
+    if (states[i] === CORRECT && guess[i] !== last[i]) {
+      return `letter ${i + 1} must be **${last[i]}**.`;
+    }
+    if (states[i] !== ABSENT) needed[last[i]] = (needed[last[i]] ?? 0) + 1;
+  }
+
+  for (const [letter, count] of Object.entries(needed)) {
+    if ([...guess].filter(l => l === letter).length < count) {
+      return `your guess must use **${letter}**.`;
+    }
+  }
+  return null;
+}
+
 // Checks a guess and, if it is allowed, adds it to the game.
 // Returns { ok: true } or { ok: false, reason } for the player.
 function makeGuess(game, guess) {
@@ -110,6 +162,9 @@ function makeGuess(game, guess) {
   if (!GUESSABLE[game.language].has(guess)) {
     return { ok: false, reason: `**${guess}** isn’t in the word list. Try another word!` };
   }
+
+  const hint = game.level === 'hard' && missedHint(game, guess);
+  if (hint) return { ok: false, reason: `Hard level: ${hint}` };
 
   game.guesses.push(guess);
 
@@ -126,6 +181,7 @@ function isWon(game) {
 
 module.exports = {
   MAX_GUESSES,
+  answerList,
   newGame,
   scoreGuess,
   getBoardRows,

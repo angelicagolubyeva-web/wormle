@@ -17,6 +17,7 @@ const {
 const { LANGUAGES, LEVELS, THEMES } = require('./languages');
 const {
   MAX_GUESSES,
+  answerList,
   newGame,
   getBoardRows,
   getLetterStates,
@@ -33,17 +34,25 @@ const IDS = {
   abandon: 'wormle_abandon',
   playAgain: 'wormle_new',
   submit: 'wormle_submit',
+  level: 'wormle_level',   // followed by :<level>:<language>:<theme or ->
 };
 
 // ---------- Building the board message ----------
 
 function describeSettings(game) {
-  const mode = game.theme ? `Theme: ${THEMES[game.theme].name}` : LEVELS[game.level];
-  return `${LANGUAGES[game.language].name} · ${mode}`;
+  const parts = [LANGUAGES[game.language].name];
+  if (game.theme) parts.push(THEMES[game.theme].name);
+  // Games saved before Medium existed may have no level.
+  const level = LEVELS[game.level];
+  if (level) parts.push(`${level.emoji} ${level.name}`);
+  return parts.join(' · ');
 }
 
 function statusText(game) {
   let text = `Guess the five-letter word!\nAttempts: ${game.guesses.length}/${MAX_GUESSES}`;
+  if (game.level === 'hard' && !game.finished) {
+    text += '\n🔴 Hard: every green and yellow letter must be used in your next guess.';
+  }
 
   if (game.finished) {
     text += isWon(game)
@@ -120,24 +129,74 @@ function whisper(interaction, content) {
 
 // ---------- Handling Discord interactions ----------
 
-// Runs when someone types /wormle.
+// True for every Wormle slash command name.
+function isWormleCommand(name) {
+  return name.startsWith('wormle');
+}
+
+// The difficulty picker that every command answers with.
+function buildLevelPicker({ language, theme }) {
+  const lines = Object.values(LEVELS).map(level => `${level.emoji} **${level.name}**: ${level.about}`);
+  const title = theme ? `🐛 Wormle · ${THEMES[theme].name}` : '🐛 Wormle';
+
+  const embed = new EmbedBuilder()
+    .setTitle(title)
+    .setDescription(`Pick a difficulty to start!\n\n${lines.join('\n')}`)
+    .setFooter({ text: LANGUAGES[language].name })
+    .setColor(0x538D4E);
+
+  const buttons = Object.entries(LEVELS).map(([id, level]) => button(
+    `${IDS.level}:${id}:${language}:${theme ?? '-'}`,
+    `${level.emoji} ${level.name}`,
+    ButtonStyle.Secondary,
+  ));
+
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(buttons)] };
+}
+
+// The language a command plays in: /wormle-german is German, and so on.
+// /wormle-theme and /wormle-puzzle take a language option instead.
+function commandLanguage(interaction) {
+  const chosen = interaction.options.getString('language');
+  if (chosen) return chosen;
+  const match = Object.entries(LANGUAGES).find(([, language]) => language.command === interaction.commandName);
+  return match ? match[0] : 'en';
+}
+
+// Runs for every Wormle slash command: shows the difficulty buttons.
 async function startWormle(interaction) {
   const settings = {
-    language: interaction.options.getString('language') ?? 'en',
-    level: interaction.options.getString('level') ?? 'easy',
-    theme: interaction.options.getString('theme'), // null if not chosen
+    language: commandLanguage(interaction),
+    theme: interaction.options.getString('theme') ?? interaction.options.getString('puzzle'),
   };
 
-  const game = newGame(settings, interaction.user.id);
+  if (!answerList({ ...settings, level: 'easy' })) {
+    await whisper(interaction, 'Sorry, there are no words for that combination yet. Try English!');
+    return;
+  }
+
+  await interaction.reply(buildLevelPicker(settings));
+}
+
+// A difficulty button was pressed: the picker turns into the game board.
+async function startFromPicker(interaction) {
+  // Only the player who ran the command can pick.
+  const commandUser = interaction.message.interactionMetadata?.user?.id;
+  if (commandUser && commandUser !== interaction.user.id) {
+    await whisper(interaction, 'This is someone else’s Wormle! Run `/wormle` to start your own.');
+    return;
+  }
+
+  const [, level, language, theme] = interaction.customId.split(':');
+  const game = newGame({ language, level, theme: theme === '-' ? null : theme }, interaction.user.id);
 
   if (!game) {
     await whisper(interaction, 'Sorry, there are no words for that combination yet.');
     return;
   }
 
-  // Post the board, then save the game under the board's message ID.
-  const response = await interaction.reply({ ...buildMessage(game), withResponse: true });
-  saveGame(response.resource.message.id, game);
+  saveGame(interaction.message.id, game);
+  await interaction.update(buildMessage(game));
 }
 
 // Runs for every button click and modal submit. Returns false if the
@@ -145,6 +204,11 @@ async function startWormle(interaction) {
 async function handleWormleComponent(interaction) {
   if (!interaction.isButton() && !interaction.isModalSubmit()) return false;
   if (!interaction.customId.startsWith('wormle_')) return false;
+
+  if (interaction.customId.startsWith(`${IDS.level}:`)) {
+    await startFromPicker(interaction);
+    return true;
+  }
 
   // Which board was this click on? Its message ID finds the game.
   const messageId = interaction.message?.id;
@@ -204,4 +268,4 @@ async function handleWormleComponent(interaction) {
   return true;
 }
 
-module.exports = { startWormle, handleWormleComponent };
+module.exports = { startWormle, handleWormleComponent, isWormleCommand };

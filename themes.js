@@ -53,7 +53,7 @@ const PATTERNS = {
     test: word => letterCounts(word)[0] === 1,
   },
   vowels: {
-    name: 'One vowel or none (hard)',
+    name: 'One vowel or none (like CRYPT)',
     test: (word, language) => [...word].filter(letter => language.vowels.includes(letter)).length <= 1,
   },
 };

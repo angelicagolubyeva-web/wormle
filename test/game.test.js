@@ -50,7 +50,7 @@ test('Russian Ё counts as Е', () => {
 
 test('every language and level has playable answers', () => {
   for (const [code, language] of Object.entries(LANGUAGES)) {
-    for (const level of ['easy', 'hard']) {
+    for (const level of ['easy', 'medium', 'hard']) {
       const game = newGame({ language: code, level }, 'player');
       assert.ok(game, `${code}/${level} has no words`);
       assert.ok(language.alphabet.test(game.word), `${code}: ${game.word}`);
@@ -106,4 +106,35 @@ test('answers are plain dictionary forms', () => {
   assert.ok(GUESSABLE.ru.has('ЭТОГО'));
   assert.ok(!answers.has('ЭТОГО'));
   assert.ok(answers.has('ЖИЗНЬ'));
+});
+
+test('levels get different words, easy the most common', () => {
+  const { answerList } = require('../game');
+  const easy = answerList({ language: 'en', level: 'easy' });
+  const hard = answerList({ language: 'en', level: 'hard' });
+  assert.ok(easy.includes('THERE') && !hard.includes('THERE'));
+  assert.ok(!easy.some(word => hard.includes(word)));
+  // Every theme and puzzle has words at every level.
+  for (const [id, theme] of Object.entries(THEMES)) {
+    for (const level of ['easy', 'medium', 'hard']) {
+      assert.ok(answerList({ language: 'en', level, theme: id })?.length >= 5, `${id}/${level}`);
+    }
+  }
+});
+
+test('hard level makes you use every hint', () => {
+  const game = newGame({ language: 'en', level: 'hard' }, 'player');
+  game.word = 'CLOUD';
+  assert.ok(makeGuess(game, 'CRANE').ok);              // C is green
+  assert.strictEqual(makeGuess(game, 'BLOOD').ok, false); // C left its spot
+  assert.ok(makeGuess(game, 'CHILD').ok);              // L and D now yellow/green
+  assert.strictEqual(makeGuess(game, 'CHIMP').ok, false); // must keep D in place
+  assert.ok(makeGuess(game, 'CLOUD').ok && isWon(game));
+});
+
+test('easy and medium have no hint rule', () => {
+  const game = newGame({ language: 'en', level: 'medium' }, 'player');
+  game.word = 'CLOUD';
+  assert.ok(makeGuess(game, 'CRANE').ok);
+  assert.ok(makeGuess(game, 'BLOOD').ok);
 });
