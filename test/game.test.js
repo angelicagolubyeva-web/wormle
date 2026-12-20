@@ -69,3 +69,24 @@ test('every theme answer is valid and guessable', () => {
     }
   }
 });
+
+test('names are not words, and plurals are guesses but never answers', () => {
+  const english = LANGUAGES.en.words;
+  const answers = new Set([...english.easy, ...english.hard]);
+  assert.ok(!GUESSABLE.en.has('HENRY'));
+  assert.ok(GUESSABLE.en.has('YEARS'));
+  assert.ok(!answers.has('YEARS'));
+  assert.ok(!answers.has('GOING'));
+  assert.ok(answers.has('HOUSE'));
+  for (const word of ['NEEDS', 'KOOKS', 'FUCKS', 'INNIT', 'HARRY']) {
+    assert.ok(!answers.has(word), word);
+  }
+});
+
+test('answers are plain dictionary forms', () => {
+  const russian = LANGUAGES.ru.words;
+  const answers = new Set([...russian.easy, ...russian.hard]);
+  assert.ok(GUESSABLE.ru.has('ЭТОГО'));
+  assert.ok(!answers.has('ЭТОГО'));
+  assert.ok(answers.has('ЖИЗНЬ'));
+});
