@@ -1,0 +1,71 @@
+const test = require('node:test');
+const assert = require('node:assert');
+
+const { scoreGuess, newGame, makeGuess, normalizeGuess, getBoardRows, getLetterStates, isWon } = require('../game');
+const { LANGUAGES, THEMES, GUESSABLE } = require('../languages');
+
+test('scores a guess like Wordle', () => {
+  assert.deepStrictEqual(scoreGuess('CRANE', 'CLOUD'), ['🟩', '⬛', '⬛', '⬛', '⬛']);
+  assert.deepStrictEqual(scoreGuess('CLOUD', 'CLOUD'), ['🟩', '🟩', '🟩', '🟩', '🟩']);
+});
+
+test('handles repeated letters', () => {
+  // Only one E in the answer, so only one E is marked.
+  assert.deepStrictEqual(scoreGuess('GEESE', 'THEME'), ['⬛', '⬛', '🟩', '⬛', '🟩']);
+  assert.deepStrictEqual(scoreGuess('EERIE', 'THERE'), ['🟨', '⬛', '🟨', '⬛', '🟩']);
+});
+
+test('keyboard keeps the best state of each letter', () => {
+  const game = { word: 'CLOUD', guesses: ['LEMON', 'CLOUD'] };
+  const states = getLetterStates(getBoardRows(game));
+  assert.strictEqual(states.L, '🟩');
+  assert.strictEqual(states.E, '⬛');
+});
+
+test('a full game can be won', () => {
+  const game = newGame({ language: 'en', level: 'easy' }, 'player');
+  assert.ok(makeGuess(game, game.word).ok);
+  assert.ok(game.finished && isWon(game));
+  assert.strictEqual(makeGuess(game, game.word).ok, false);
+});
+
+test('a game ends after six wrong guesses', () => {
+  const game = newGame({ language: 'en', level: 'easy' }, 'player');
+  game.word = 'CLOUD';
+  for (let i = 0; i < 6; i++) assert.ok(makeGuess(game, 'CRANE').ok);
+  assert.ok(game.finished && !isWon(game));
+});
+
+test('rejects made-up words and wrong letters', () => {
+  const game = newGame({ language: 'en', level: 'easy' }, 'player');
+  assert.strictEqual(makeGuess(game, 'CLOOP').ok, false);
+  assert.strictEqual(makeGuess(game, 'ЗЕБРА').ok, false);
+  assert.strictEqual(game.guesses.length, 0);
+});
+
+test('Russian Ё counts as Е', () => {
+  assert.strictEqual(normalizeGuess(' ёлка ', 'ru').length, 4);
+  assert.strictEqual(normalizeGuess('ЁЖИКИ', 'ru'), 'ЕЖИКИ');
+});
+
+test('every language and level has playable answers', () => {
+  for (const [code, language] of Object.entries(LANGUAGES)) {
+    for (const level of ['easy', 'hard']) {
+      const game = newGame({ language: code, level }, 'player');
+      assert.ok(game, `${code}/${level} has no words`);
+      assert.ok(language.alphabet.test(game.word), `${code}: ${game.word}`);
+      assert.ok(GUESSABLE[code].has(game.word));
+    }
+  }
+});
+
+test('every theme answer is valid and guessable', () => {
+  for (const theme of Object.values(THEMES)) {
+    for (const [code, words] of Object.entries(theme.words)) {
+      for (const word of words) {
+        assert.ok(LANGUAGES[code].alphabet.test(word), `${code}: ${word}`);
+        assert.ok(GUESSABLE[code].has(word));
+      }
+    }
+  }
+});

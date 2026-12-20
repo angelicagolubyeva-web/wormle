@@ -1,0 +1,35 @@
+# 🐛 Wormle
+
+A Wordle-style word game for Discord, in English, Russian, Ukrainian and German, with difficulty levels and themed word lists.
+
+## Setup
+
+1. Install Node.js 18 or newer, then run `npm install`.
+2. Copy `.env.example` to `.env` and fill in your bot token and application ID.
+3. Register the slash commands: `npm run deploy`.
+4. Start the bot: `npm start`.
+
+## Playing
+
+`/wormle` starts a game. Options: `language`, `level` (easy or hard) and `theme` (overrides level). Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `index.js` | Starts the bot and sends each command or button click to the right place |
+| `wormle.js` | The Discord side of the game: the board message, buttons and guess window |
+| `game.js` | The game rules: picking a word, scoring guesses, winning and losing |
+| `languages.js` | Languages, levels and themes. Add new ones here |
+| `game-image.js` | Draws the board and keyboard picture |
+| `storage.js` | Saves games to `wormle-data.json` so they survive restarts |
+| `deploy-commands.js` | Registers the slash commands with Discord |
+| `build-words.js` | Builds `words/*.json` and `review/*.txt` from the frequency lists in `raw/` |
+
+## Word lists
+
+`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (easy, hard and the full list of allowed guesses) and a readable `review/<lang>.txt`. To remove a word (a name, slang and so on), add it to `blocklist/<lang>.txt` and rebuild.
+
+## Tests
+
+`npm test` checks the game rules and that every word list is playable.

@@ -1,0 +1,15 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Installed packages (npm install recreates them)
+node_modules/
+
+# Saved games (player IDs; created when the bot runs)
+wormle-data.json
+wormle-data.json.tmp
+
+# OS clutter
+.DS_Store
+Thumbs.db
