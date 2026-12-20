@@ -35,7 +35,9 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 Two folders decide which words are left out:
 
 - `blocklist/`: words that are never allowed, not even as a guess. `<lang>-names.txt` holds names (HENRY, PARIS) and `<lang>-unknown.txt` holds words no dictionary knows (DOESN, and Russian words in the Ukrainian list).
-- `not-answers/`: words you can still guess but that are never the answer: `<lang>-plurals.txt`, `<lang>-verb-forms.txt` (GOING, TAKEN, KOMMT, ЗНАЮТ), `<lang>-abbreviations.txt` (also slang) and `<lang>-swears.txt`.
+- `not-answers/`: words you can still guess but that are never the answer, so every answer is a plain dictionary form: `<lang>-plurals.txt`, `<lang>-verb-forms.txt` (GOING, TAKEN, KOMMT, ЗНАЮТ), `<lang>-word-forms.txt` (other forms: OLDER, GUTEN, ЭТОГО, НОВАЯ), `<lang>-abbreviations.txt` (also slang), `<lang>-swears.txt`, and `de-maybe-names.txt` (German words that are probably names).
+
+Easy gets the most common 40% of the answers and hard the rest.
 
 The `<lang>-*.txt` files are made by `tools/find-exclusions.py`, which checks every word against real dictionaries (see the top of that file for what it needs). To remove a word by hand, add it to `blocklist/<lang>.txt` or `not-answers/<lang>.txt`, then rebuild.
 

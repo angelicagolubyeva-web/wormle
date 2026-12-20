@@ -96,3 +96,11 @@ test('every English theme has enough words and no repeats', () => {
     assert.strictEqual(new Set(words).size, words.length, `${id} lists a word twice`);
   }
 });
+
+test('answers are plain dictionary forms', () => {
+  const russian = LANGUAGES.ru.words;
+  const answers = new Set([...russian.easy, ...russian.hard]);
+  assert.ok(GUESSABLE.ru.has('ЭТОГО'));
+  assert.ok(!answers.has('ЭТОГО'));
+  assert.ok(answers.has('ЖИЗНЬ'));
+});

@@ -11,7 +11,10 @@ Writes two kinds of list, which build-words.js reads:
   not-answers/<lang>-<kind>.txt      never an answer, but still a valid guess:
       plurals        YEARS, HÄNDE, ЛЮДИ
       verb-forms     GOING, TAKEN, ДЕЛАЛ, ЗНАЮТ
+      word-forms     any other form that isn't how the word is listed in a
+                     dictionary: OLDER, GUTEN, ЭТОГО, РУКОЙ, НОВАЯ
       abbreviations  NASA, ЦРУ, and words marked as slang
+      maybe-names    German words that are probably names (PETER)
       swears         swear words and slurs
       rare           old-fashioned words (Russian and Ukrainian)
 
@@ -98,7 +101,8 @@ def english(words):
     from lemminflect import getAllLemmas, getAllInflections
     spell = hunspell('en')
     swears = swear_list('en')
-    out = {k: [] for k in ('names', 'unknown', 'plurals', 'verb-forms', 'abbreviations', 'swears')}
+    out = {k: [] for k in ('names', 'unknown', 'plurals', 'verb-forms', 'word-forms',
+                           'abbreviations', 'swears')}
 
     for word in words:
         if word in swears:
@@ -135,6 +139,9 @@ def english(words):
         # ... or another verb form (TAKEN, WROTE, LOOKS).
         elif inflection_of('VERB', ('VBD', 'VBN', 'VBG', 'VBZ')):
             out['verb-forms'].append(word)
+        # ... or some other form, like OLDER or WORST.
+        elif lemmas:
+            out['word-forms'].append(word)
     return out
 
 
@@ -145,7 +152,7 @@ def german(words):
     # Wiktionary nouns: every singular and plural form, split into ordinary
     # nouns and names (first names, surnames, places).
     csv.field_size_limit(sys.maxsize)
-    singular, plural, name_forms = set(), set(), set()
+    singular, plural, name_forms, headwords = set(), set(), set(), set()
     name_kinds = {'Vorname', 'Nachname', 'Toponym', 'Eigenname', 'Straßenname'}
     with open(os.path.join(DATA, 'nouns.csv'), encoding='utf8') as f:
         for row in csv.DictReader(f):
@@ -154,6 +161,8 @@ def german(words):
                 if not value or column is None:
                     continue
                 value = value.lower()
+                if column.startswith('nominativ singular'):
+                    headwords.add(value)  # how a noun is listed: HAUS, not HAUSE
                 if is_name and ('singular' in column or 'plural' in column):
                     name_forms.add(value)
                 elif 'plural' in column:
@@ -163,7 +172,8 @@ def german(words):
     nouns = singular | plural
     any_singular = singular | name_forms  # SONNE is listed as a name too
 
-    out = {k: [] for k in ('names', 'unknown', 'plurals', 'verb-forms', 'abbreviations', 'swears')}
+    out = {k: [] for k in ('names', 'maybe-names', 'unknown', 'plurals', 'verb-forms',
+                           'word-forms', 'abbreviations', 'swears')}
     import simplemma
     for word in words:
         if word in swears:
@@ -178,13 +188,23 @@ def german(words):
             if (lemma != word and lemma.endswith('n') and spell.lookup(lemma)
                     and word not in any_singular):
                 out['verb-forms'].append(word)
+            # Any other form (GUTEN, DIESE, ÄLTER) unless it is a noun as listed.
+            elif lemma != word and word not in headwords:
+                out['word-forms'].append(word)
             continue
         if word in name_forms and word not in nouns:
             out['names'].append(word)
         elif word in plural and word not in singular:
             out['plurals'].append(word)
-        elif word in nouns or spell.lookup(word.capitalize()):
+        elif word in headwords:
             pass  # an ordinary noun (HAUS, ZEIT)
+        elif word in nouns:
+            out['word-forms'].append(word)  # a case form like HAUSE or TAGES
+        elif spell.lookup(word.capitalize()):
+            # Only known with a capital, but not in the noun list: mostly
+            # names (PETER, DAVID), but a few real nouns (GEBER) too, so these
+            # stay guessable and are only kept out of the answers.
+            out['maybe-names'].append(word)
         elif spell.lookup(word.upper()):
             out['abbreviations'].append(word)
         else:
@@ -221,7 +241,8 @@ def slavic(words, lang):
         return not any(p.normal_form == word and not (name_tags | {'Dist', 'Erro'}) & p.tag.grammemes
                        for p in parses)
 
-    out = {k: [] for k in ('names', 'unknown', 'plurals', 'verb-forms', 'abbreviations', 'swears', 'rare')}
+    out = {k: [] for k in ('names', 'unknown', 'plurals', 'verb-forms', 'word-forms',
+                           'abbreviations', 'swears', 'rare')}
     for word in words:
         parses = [p for p in morph.parse(word) if known(p)]
         if word in swears or any('Obsc' in p.tag.grammemes for p in parses):
@@ -246,6 +267,10 @@ def slavic(words, lang):
             out['plurals'].append(word)
         elif every(parses, lambda t: t.POS in verb_forms and 'infn' not in t.grammemes):
             out['verb-forms'].append(word)
+        # Any other form that isn't how the word is listed in a dictionary:
+        # cases (РУКОЙ, ЭТОГО) and feminine or neuter adjectives (НОВАЯ).
+        elif not any(p.normal_form.replace('ё', 'е') == word for p in parses):
+            out['word-forms'].append(word)
     return out
 
 
