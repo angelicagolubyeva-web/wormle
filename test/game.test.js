@@ -78,6 +78,9 @@ test('names are not words, and plurals are guesses but never answers', () => {
   assert.ok(!answers.has('YEARS'));
   assert.ok(!answers.has('GOING'));
   assert.ok(answers.has('HOUSE'));
+  for (const word of ['NEEDS', 'KOOKS', 'FUCKS', 'INNIT', 'HARRY']) {
+    assert.ok(!answers.has(word), word);
+  }
 });
 
 test('answers are plain dictionary forms', () => {
