@@ -50,7 +50,7 @@ test('Russian Ё counts as Е', () => {
 
 test('every language and level has playable answers', () => {
   for (const [code, language] of Object.entries(LANGUAGES)) {
-    for (const level of ['easy', 'hard']) {
+    for (const level of ['easy', 'medium', 'hard']) {
       const game = newGame({ language: code, level }, 'player');
       assert.ok(game, `${code}/${level} has no words`);
       assert.ok(language.alphabet.test(game.word), `${code}: ${game.word}`);
@@ -83,10 +83,58 @@ test('names are not words, and plurals are guesses but never answers', () => {
   }
 });
 
+test('letter-pattern puzzles pick the right words', () => {
+  const { letterCounts } = require('../themes');
+  assert.deepStrictEqual(letterCounts('LEVEL'), [2, 2, 1]);
+  assert.ok(THEMES.thrice.words.en.every(word => letterCounts(word)[0] === 3));
+  assert.ok(THEMES.twice.words.en.every(word => letterCounts(word)[0] === 2));
+  assert.ok(THEMES.double.words.en.every(word => /(.)\1/.test(word)));
+  assert.ok(THEMES.unique.words.en.every(word => new Set(word).size === 5));
+});
+
+test('every English theme has enough words and no repeats', () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const words = theme.words.en;
+    assert.ok(words.length >= 10, `${id} has only ${words.length} words`);
+    assert.strictEqual(new Set(words).size, words.length, `${id} lists a word twice`);
+  }
+});
+
 test('answers are plain dictionary forms', () => {
   const russian = LANGUAGES.ru.words;
   const answers = new Set([...russian.easy, ...russian.hard]);
   assert.ok(GUESSABLE.ru.has('ЭТОГО'));
   assert.ok(!answers.has('ЭТОГО'));
   assert.ok(answers.has('ЖИЗНЬ'));
+});
+
+test('levels get different words, easy the most common', () => {
+  const { answerList } = require('../game');
+  const easy = answerList({ language: 'en', level: 'easy' });
+  const hard = answerList({ language: 'en', level: 'hard' });
+  assert.ok(easy.includes('THERE') && !hard.includes('THERE'));
+  assert.ok(!easy.some(word => hard.includes(word)));
+  // Every theme and puzzle has words at every level.
+  for (const [id, theme] of Object.entries(THEMES)) {
+    for (const level of ['easy', 'medium', 'hard']) {
+      assert.ok(answerList({ language: 'en', level, theme: id })?.length >= 5, `${id}/${level}`);
+    }
+  }
+});
+
+test('hard level makes you use every hint', () => {
+  const game = newGame({ language: 'en', level: 'hard' }, 'player');
+  game.word = 'CLOUD';
+  assert.ok(makeGuess(game, 'CRANE').ok);              // C is green
+  assert.strictEqual(makeGuess(game, 'BLOOD').ok, false); // C left its spot
+  assert.ok(makeGuess(game, 'CHILD').ok);              // L and D now yellow/green
+  assert.strictEqual(makeGuess(game, 'CHIMP').ok, false); // must keep D in place
+  assert.ok(makeGuess(game, 'CLOUD').ok && isWon(game));
+});
+
+test('easy and medium have no hint rule', () => {
+  const game = newGame({ language: 'en', level: 'medium' }, 'player');
+  game.word = 'CLOUD';
+  assert.ok(makeGuess(game, 'CRANE').ok);
+  assert.ok(makeGuess(game, 'BLOOD').ok);
 });
