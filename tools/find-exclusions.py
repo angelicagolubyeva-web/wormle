@@ -14,7 +14,8 @@ Writes two kinds of list, which build-words.js reads:
       word-forms     any other form that isn't how the word is listed in a
                      dictionary: OLDER, GUTEN, ЭТОГО, РУКОЙ, НОВАЯ
       abbreviations  NASA, ЦРУ, and words marked as slang
-      maybe-names    German words that are probably names (PETER)
+      maybe-names    words that are probably names (PETER, БИЛЛИ) but might
+                     be real words too
       swears         swear words and slurs
       rare           old-fashioned words (Russian and Ukrainian)
 
@@ -79,8 +80,21 @@ def frequencies(lang):
     return {word: count / total for word, count in counts.items()}
 
 
-# Ukrainian swear words that the Russian list doesn't have.
-EXTRA_SWEARS = {'uk': {'курва', 'сучка', 'срака', 'гівно', 'падло', 'пизда', 'хуйня', 'лайно'}}
+# Swear words and slurs that the downloaded lists miss.
+EXTRA_SWEARS = {
+    'en': {'homo', 'gook', 'spic', 'twat', 'turd', 'dong', 'poof', 'honky', 'kraut',
+           'wop', 'dyke', 'fag', 'prick', 'wanker', 'bollocks', 'skank', 'slut', 'tits', 'squaw', 'retard', 'tranny'},
+    'de': {'scheiß', 'wichser', 'fick', 'schwuchtel', 'hure', 'titten'},
+    'ru': {'педик', 'ебало', 'пидор', 'сука', 'хуйня', 'нахуй', 'блять', 'мудак', 'сучка'},
+    'uk': {'курва', 'сучка', 'срака', 'гівно', 'падло', 'пизда', 'хуйня', 'лайно', 'педик',
+           'підор', 'мудак', 'сука'},
+}
+
+
+def is_swear(word, swears):
+    """A swear word, or one with -S or -ES added (FUCKS, CUNTS, TWATS)."""
+    return word in swears or any(word.endswith(end) and word[:-len(end)] in swears
+                                 for end in ('s', 'es'))
 
 
 def swear_list(lang):
@@ -105,7 +119,7 @@ def english(words):
                            'abbreviations', 'swears')}
 
     for word in words:
-        if word in swears:
+        if is_swear(word, swears):
             out['swears'].append(word)
             continue
         # The list is all lowercase. A word the dictionary only knows with a
@@ -124,7 +138,16 @@ def english(words):
 
         def inflection_of(upos, tags):
             return any(word in getAllInflections(lemma, upos=upos).get(tag, ())
-                       for lemma in lemmas.get(upos, ()) for tag in tags)
+                       for lemma in lemmas.get(upos, ()) if lemma != word for tag in tags)
+
+        # A word ending in -S that is another word plus S goes, even if it is
+        # listed as a word of its own (MEANS, NEEDS, GOODS) or lemminflect
+        # doesn't know it (KOOKS). NEWS, GLASS, BONUS, BASIS stay.
+        if (word.endswith('s') and not word.endswith(('ss', 'us', 'is')) and word != 'news'
+                and (inflection_of('NOUN', ('NNS',)) or inflection_of('VERB', ('VBZ',))
+                     or (not lemmas and spell.lookup(word[:-1])))):
+            out['plurals'].append(word)
+            continue
 
         # Anything ending in -ING or -ED that comes from a verb goes, even if
         # it is a noun too (GOING, BEING); THING, STING and NAKED stay.
@@ -176,7 +199,7 @@ def german(words):
                            'word-forms', 'abbreviations', 'swears')}
     import simplemma
     for word in words:
-        if word in swears:
+        if is_swear(word, swears):
             out['swears'].append(word)
             continue
         # The list is all lowercase, so a word also spelled lowercase (a verb
@@ -241,11 +264,12 @@ def slavic(words, lang):
         return not any(p.normal_form == word and not (name_tags | {'Dist', 'Erro'}) & p.tag.grammemes
                        for p in parses)
 
-    out = {k: [] for k in ('names', 'unknown', 'plurals', 'verb-forms', 'word-forms',
-                           'abbreviations', 'swears', 'rare')}
+    out = {k: [] for k in ('names', 'maybe-names', 'unknown', 'plurals', 'verb-forms',
+                           'word-forms', 'abbreviations', 'swears', 'rare')}
     for word in words:
         parses = [p for p in morph.parse(word) if known(p)]
-        if word in swears or any('Obsc' in p.tag.grammemes for p in parses):
+        if (word in swears or any(p.normal_form in swears for p in parses)
+                or any('Obsc' in p.tag.grammemes for p in parses)):
             out['swears'].append(word)
         elif not parses or russian(word, parses):
             # Not in the dictionary: a foreign name (ХЕЙЛИ), slang, or a word
@@ -253,7 +277,15 @@ def slavic(words, lang):
             out['unknown'].append(word)
         elif every(parses, lambda t: name_tags & t.grammemes):
             out['names'].append(word)
-        elif every(parses, lambda t: {'Abbr', 'Slng', 'Infr'} & t.grammemes):
+        # Most likely a name (ГЕНРИ, БИЛЛИ, ПОЛОМ as a surname), and its other
+        # readings aren't dictionary forms either. Kept guessable, since
+        # those readings are still real words. МАРКА and ВІТЕР stay.
+        elif name_tags & parses[0].tag.grammemes and not any(
+                p.normal_form.replace('ё', 'е') == word and not name_tags & p.tag.grammemes
+                for p in parses):
+            out['maybe-names'].append(word)
+        elif (every(parses, lambda t: {'Abbr', 'Slng', 'Infr'} & t.grammemes)
+              or {'Slng', 'Obsc'} & parses[0].tag.grammemes):
             out['abbreviations'].append(word)
         elif every(parses, lambda t: {'Dist', 'Erro'} & t.grammemes):
             # Misspelled or distorted. In Ukrainian this is mostly Russian
