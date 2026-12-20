@@ -79,3 +79,11 @@ test('names are not words, and plurals are guesses but never answers', () => {
   assert.ok(!answers.has('GOING'));
   assert.ok(answers.has('HOUSE'));
 });
+
+test('answers are plain dictionary forms', () => {
+  const russian = LANGUAGES.ru.words;
+  const answers = new Set([...russian.easy, ...russian.hard]);
+  assert.ok(GUESSABLE.ru.has('ЭТОГО'));
+  assert.ok(!answers.has('ЭТОГО'));
+  assert.ok(answers.has('ЖИЗНЬ'));
+});
