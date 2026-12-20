@@ -10,14 +10,24 @@ const LANGUAGES = {
 };
 
 // How many words go into each level.
-const EASY_COUNT = 1000;   // the 1,000 most common words
-const HARD_COUNT = 2500;   // up to word number 2,500
+const EASY_COUNT = 1000;   // the 1,000 most common answers
+const HARD_COUNT = 2500;   // up to answer number 2,500
 
 // Lowercase a word, and treat Russian ё as е.
 function normalize(word, lang) {
   let result = word.toLowerCase();
   if (lang === 'ru') result = result.replace(/ё/g, 'е');
   return result;
+}
+
+// Read every list for a language in a folder: <lang>.txt, which you edit by
+// hand, plus the <lang>-*.txt lists that tools/find-exclusions.py writes.
+function readLists(folder, lang) {
+  const dir = path.join(__dirname, folder);
+  if (!fs.existsSync(dir)) return new Set();
+  const files = fs.readdirSync(dir).filter(name => name === `${lang}.txt` || name.startsWith(`${lang}-`));
+  const words = files.flatMap(name => readLines(path.join(dir, name)));
+  return new Set(words.map(word => normalize(word, lang)));
 }
 
 // Read a text file as a list of non-empty lines.
@@ -41,15 +51,18 @@ function toRows(list, perRow = 10) {
 
 function buildLanguage(lang, alphabet) {
   const rawFile = path.join(__dirname, 'raw', `${lang}_50k.txt`);
-  const blockFile = path.join(__dirname, 'blocklist', `${lang}.txt`);
 
   if (!fs.existsSync(rawFile)) {
     console.log(`Skipping ${lang}: ${rawFile} not found.`);
     return;
   }
 
-  // Words you've decided to remove (names, slang, etc.).
-  const blocked = new Set(readLines(blockFile).map(word => normalize(word, lang)));
+  // Words that are never allowed, not even as a guess: names, and words no
+  // dictionary knows.
+  const blocked = readLists('blocklist', lang);
+  // Words that are fine to guess but make a dull answer: plurals, verb forms
+  // like GOING, abbreviations, swear words.
+  const notAnswers = readLists('not-answers', lang);
 
   // A Set keeps each word only once, in the order it was added.
   const kept = new Set();
@@ -67,9 +80,10 @@ function buildLanguage(lang, alphabet) {
 
   // Back to uppercase, which is what the game uses.
   const words = [...kept].map(word => word.toUpperCase());
+  const answers = [...kept].filter(word => !notAnswers.has(word)).map(word => word.toUpperCase());
 
-  const easy = words.slice(0, EASY_COUNT);
-  const hard = words.slice(EASY_COUNT, HARD_COUNT);
+  const easy = answers.slice(0, EASY_COUNT);
+  const hard = answers.slice(EASY_COUNT, HARD_COUNT);
 
   // Save the data for the bot.
   fs.mkdirSync(path.join(__dirname, 'words'), { recursive: true });

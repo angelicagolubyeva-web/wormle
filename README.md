@@ -25,10 +25,18 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 | `storage.js` | Saves games to `wormle-data.json` so they survive restarts |
 | `deploy-commands.js` | Registers the slash commands with Discord |
 | `build-words.js` | Builds `words/*.json` and `review/*.txt` from the frequency lists in `raw/` |
+| `tools/find-exclusions.py` | Finds names, plurals, verb forms and so on for `blocklist/` and `not-answers/` |
 
 ## Word lists
 
-`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (easy, hard and the full list of allowed guesses) and a readable `review/<lang>.txt`. To remove a word (a name, slang and so on), add it to `blocklist/<lang>.txt` and rebuild.
+`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (easy, hard and the full list of allowed guesses) and a readable `review/<lang>.txt`.
+
+Two folders decide which words are left out:
+
+- `blocklist/`: words that are never allowed, not even as a guess. `<lang>-names.txt` holds names (HENRY, PARIS) and `<lang>-unknown.txt` holds words no dictionary knows (DOESN, and Russian words in the Ukrainian list).
+- `not-answers/`: words you can still guess but that are never the answer: `<lang>-plurals.txt`, `<lang>-verb-forms.txt` (GOING, TAKEN, KOMMT, ЗНАЮТ), `<lang>-abbreviations.txt` (also slang) and `<lang>-swears.txt`.
+
+The `<lang>-*.txt` files are made by `tools/find-exclusions.py`, which checks every word against real dictionaries (see the top of that file for what it needs). To remove a word by hand, add it to `blocklist/<lang>.txt` or `not-answers/<lang>.txt`, then rebuild.
 
 ## Tests
 
