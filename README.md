@@ -11,7 +11,20 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 
 ## Playing
 
-`/wormle` starts a game. Options: `language`, `level` (easy or hard) and `theme` (overrides level). Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it.
+| Command | Game |
+| --- | --- |
+| `/wormle` | English |
+| `/wormle-german`, `/wormle-russian`, `/wormle-ukrainian` | Same, in that language |
+| `/wormle-theme` | Pick a theme (music, animals, food...). Optional `language`, English by default |
+| `/wormle-puzzle` | Pick a letter puzzle (double letters, a letter used 3 times...). Optional `language` |
+
+Every command answers with **Easy**, **Medium** and **Hard** buttons:
+
+- 🟢 Easy: the most common words
+- 🟡 Medium: less common words
+- 🔴 Hard: rare words, and every green or yellow letter must be used in the next guess
+
+Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it. After changing commands, themes or languages, run `npm run deploy`.
 
 ## Files
 
@@ -20,7 +33,8 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 | `index.js` | Starts the bot and sends each command or button click to the right place |
 | `wormle.js` | The Discord side of the game: the board message, buttons and guess window |
 | `game.js` | The game rules: picking a word, scoring guesses, winning and losing |
-| `languages.js` | Languages, levels and themes. Add new ones here |
+| `languages.js` | Languages and levels. Add new ones here |
+| `themes.js` | Themed games: topic themes from `themes/<language>/<theme>.txt` (one word per line) and letter-pattern puzzles picked from the normal answers |
 | `game-image.js` | Draws the board and keyboard picture |
 | `storage.js` | Saves games to `wormle-data.json` so they survive restarts |
 | `deploy-commands.js` | Registers the slash commands with Discord |

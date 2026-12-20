@@ -1,14 +1,13 @@
 require('dotenv').config({ quiet: true });
 const { Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
 
-const { startWormle, handleWormleComponent } = require('./wormle');
+const { startWormle, handleWormleComponent, isWormleCommand } = require('./wormle');
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
-// Slash commands, by name.
+// Slash commands, by name. Every /wormle... command goes to startWormle.
 const COMMANDS = {
   ping: interaction => interaction.reply('Pong!'),
-  wormle: startWormle,
 };
 
 client.once(Events.ClientReady, readyClient => {
@@ -18,7 +17,8 @@ client.once(Events.ClientReady, readyClient => {
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
-      await COMMANDS[interaction.commandName]?.(interaction);
+      const run = isWormleCommand(interaction.commandName) ? startWormle : COMMANDS[interaction.commandName];
+      await run?.(interaction);
     } else {
       await handleWormleComponent(interaction);
     }
