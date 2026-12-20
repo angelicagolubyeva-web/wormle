@@ -79,3 +79,20 @@ test('names are not words, and plurals are guesses but never answers', () => {
   assert.ok(!answers.has('GOING'));
   assert.ok(answers.has('HOUSE'));
 });
+
+test('letter-pattern puzzles pick the right words', () => {
+  const { letterCounts } = require('../themes');
+  assert.deepStrictEqual(letterCounts('LEVEL'), [2, 2, 1]);
+  assert.ok(THEMES.thrice.words.en.every(word => letterCounts(word)[0] === 3));
+  assert.ok(THEMES.twice.words.en.every(word => letterCounts(word)[0] === 2));
+  assert.ok(THEMES.double.words.en.every(word => /(.)\1/.test(word)));
+  assert.ok(THEMES.unique.words.en.every(word => new Set(word).size === 5));
+});
+
+test('every English theme has enough words and no repeats', () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const words = theme.words.en;
+    assert.ok(words.length >= 10, `${id} has only ${words.length} words`);
+    assert.strictEqual(new Set(words).size, words.length, `${id} lists a word twice`);
+  }
+});

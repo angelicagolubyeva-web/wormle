@@ -20,7 +20,8 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 | `index.js` | Starts the bot and sends each command or button click to the right place |
 | `wormle.js` | The Discord side of the game: the board message, buttons and guess window |
 | `game.js` | The game rules: picking a word, scoring guesses, winning and losing |
-| `languages.js` | Languages, levels and themes. Add new ones here |
+| `languages.js` | Languages and levels. Add new ones here |
+| `themes.js` | Themed games: topic themes from `themes/<language>/<theme>.txt` (one word per line) and letter-pattern puzzles picked from the normal answers |
 | `game-image.js` | Draws the board and keyboard picture |
 | `storage.js` | Saves games to `wormle-data.json` so they survive restarts |
 | `deploy-commands.js` | Registers the slash commands with Discord |
