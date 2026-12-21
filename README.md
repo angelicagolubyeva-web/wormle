@@ -14,13 +14,24 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 
 Wormle can also open in its own window inside Discord (a Discord *Activity*), like Wordle does, with a keyboard you can click or type on. Games there count towards the same stats and leaderboards. Every `/wormle` command then gets a **🪟 Play in a window** button, and the window also opens from Discord's app launcher (the rocket button by the message box).
 
-The window is a small web page that the bot serves on your computer. Discord needs a public `https://` address for it, and [Tailscale Funnel](https://tailscale.com/kb/1223/tailscale-funnel) gives you one for free that stays the same. Like the bot itself, it only works while your Mac is on.
+The window is a small web page that the bot serves on your computer. Discord needs a public `https://` address for it. A free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) gives you one with no account. The address changes each time the tunnel restarts (not when the bot restarts), so then you paste the new one into the Developer Portal. Like the bot itself, it only works while your Mac is on.
 
 1. **Client secret.** In the [Developer Portal](https://discord.com/developers/applications), open your app > **OAuth2**. Copy the **Client Secret** into `.env` as `CLIENT_SECRET`. Under **Redirects**, add `https://127.0.0.1` and save (Discord wants one, even though Wormle doesn't use it).
-2. **Tailscale.** Install [Tailscale](https://tailscale.com/download) and sign in (the free Personal plan is enough). In Terminal, run `tailscale funnel --bg 3000` and follow the link it prints to allow Funnel the first time. It shows your address, something like `https://your-mac.tail1234.ts.net`. Run `tailscale funnel status` to see it again. If `tailscale` isn't found, use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead.
-3. **URL mapping.** In the Developer Portal, go to **Activities** > **URL Mappings** and set the `/` prefix to your address without `https://` (for example `your-mac.tail1234.ts.net`).
-4. **Turn it on.** Go to **Activities** > **Settings** and enable Activities. Under **Installation**, tick both **User Install** and **Guild Install**.
-5. Run `npm install`, `npm run deploy` and `npm start`. You should see `Game window running at http://localhost:3000`.
+2. **Get `cloudflared`** (once). On macOS 13 or newer, just download it from [Cloudflare's releases](https://github.com/cloudflare/cloudflared/releases) (or `brew install cloudflared`). On macOS 12 Monterey, today's downloads don't run, so build it yourself with Go 1.26, the last Go that runs on Monterey:
+   - Install Go 1.26.12: [Intel Mac](https://go.dev/dl/go1.26.12.darwin-amd64.pkg) or [Apple chip Mac](https://go.dev/dl/go1.26.12.darwin-arm64.pkg) (Apple menu > About This Mac shows which you have). Then close and reopen Terminal.
+   - In Terminal:
+     ```
+     cd ~
+     git clone --branch 2026.10.0 --depth 1 https://github.com/cloudflare/cloudflared.git
+     cd cloudflared
+     mkdir -p ~/tunnel
+     GOTOOLCHAIN=local go build -o ~/tunnel/cloudflared ./cmd/cloudflared
+     ```
+     This takes a few minutes. Afterwards you can delete the `~/cloudflared` folder.
+3. **Start the tunnel** in its own Terminal window and leave it open: `~/tunnel/cloudflared tunnel --url http://localhost:3000` (or just `cloudflared tunnel --url http://localhost:3000` if you downloaded it). After a few seconds it prints an address like `https://some-random-words.trycloudflare.com`.
+4. **URL mapping.** In the Developer Portal, go to **Activities** > **URL Mappings** and set the `/` prefix to that address without `https://` (for example `some-random-words.trycloudflare.com`). Do this again whenever you restart the tunnel.
+5. **Turn it on.** Go to **Activities** > **Settings** and enable Activities. Under **Installation**, tick both **User Install** and **Guild Install**.
+6. Run `npm install`, `npm run deploy` and `npm start`. You should see `Game window running at http://localhost:3000`.
 
 **Who can open it.** Until Discord verifies your app, the window works only in servers with fewer than 25 members, and only for you, your developer team and up to 50 **App Testers**. Testers must be your Discord friends. To add one, open **App Testers** in the Developer Portal and enter their username. They accept the email invite, then turn on **Application Test Mode** (User Settings > Advanced) and paste in your Application ID. Everyone else can still play on boards in the chat. Opening the window to everyone needs Discord's app verification and then **Discovery**. See [How can users discover and play my Activity?](https://support-dev.discord.com/hc/en-us/articles/21204493235991)
 
