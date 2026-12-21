@@ -25,5 +25,8 @@
   "private": true,
   "engines": {
     "node": ">=18"
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }

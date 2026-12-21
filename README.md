@@ -85,6 +85,11 @@ Every answer is common or rare. For English, `difficulty/en.txt` rates every wor
 
 The `<lang>-*.txt` files are made by `tools/find-exclusions.py`, which checks every word against real dictionaries (see the top of that file for what it needs). To remove a word by hand, add it to `blocklist/<lang>.txt` or `not-answers/<lang>.txt`, then rebuild.
 
+## Install warnings
+
+- `package.json` lists `esbuild` under `allowScripts`, so newer npm versions run its small install script (it checks its own program for your computer). The game window builds fine even if that script is skipped.
+- `npm audit` reports 2 high warnings, both about `zod`, a package that Discord's game window SDK uses. That code only runs in each player's own window, checking messages from Discord itself, so it can't be used to attack the bot. There's no fixed version for the SDK yet; it should go away when Discord updates it.
+
 ## Tests
 
 `npm test` checks the game rules, the stats and leaderboards, and that every word list is playable.
