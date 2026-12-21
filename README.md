@@ -6,8 +6,9 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 
 1. Install Node.js 18 or newer, then run `npm install`.
 2. Copy `.env.example` to `.env` and fill in your bot token and application ID.
-3. Register the slash commands: `npm run deploy`.
-4. Start the bot: `npm start`.
+3. In the [Discord Developer Portal](https://discord.com/developers/applications), open your app, go to **Bot** and switch on **Message Content Intent**, so players can type guesses into the chat. Without it the bot won't log in. Also give the bot the **Manage Messages** permission in your server, so it can tidy away typed guesses (it still works without it, the guesses just stay in the chat).
+4. Register the slash commands: `npm run deploy`.
+5. Start the bot: `npm start`.
 
 ## Playing
 
@@ -17,6 +18,9 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 | `/wormle-german`, `/wormle-russian`, `/wormle-ukrainian` | Same, in that language |
 | `/wormle-theme` | Pick a theme (music, animals, food...). Optional `language`, English by default |
 | `/wormle-puzzle` | Pick a letter puzzle (double letters, a letter used 3 times...). Optional `language` |
+| `/profile view` | Your stats: games played and won, streaks, and how many wins took 1, 2... 6 guesses. Add `user` to see someone else's |
+| `/profile privacy` | Make your profile public (the default) or private. Private profiles can't be viewed by others and are left off leaderboards |
+| `/leaderboard` | The server's best players. `ranking`: most wins (default), most games, best win rate, fewest guesses per win, longest streak |
 
 Every command answers with **Easy**, **Medium** and **Hard** buttons:
 
@@ -24,19 +28,23 @@ Every command answers with **Easy**, **Medium** and **Hard** buttons:
 - 🟡 Medium: trickier words, like SWORD
 - 🔴 Hard: rare, complex words, like ADAGE
 
-Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it. After changing commands, themes or languages, run `npm run deploy`.
+To guess, just type the word in the chat: the bot plays it on your newest board in that channel and deletes your message. **Enter a guess** still opens the typing box if you prefer it. You get six tries. Only the player who started a board can play on it.
+
+Every finished game counts towards your stats. Abandoning a game after your first guess counts as a loss, so it can't be used to protect a streak. Win rate and average guesses only rank players with at least 5 games (or wins). After changing commands, themes or languages, run `npm run deploy`.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
 | `index.js` | Starts the bot and sends each command or button click to the right place |
-| `wormle.js` | The Discord side of the game: the board message, buttons and guess window |
+| `wormle.js` | The Discord side of the game: the board message, buttons, guess window and guesses typed in the chat |
+| `stats.js` | Player stats and leaderboard rankings |
+| `players.js` | The Discord side of stats: `/profile` and `/leaderboard` |
 | `game.js` | The game rules: picking a word, scoring guesses, winning and losing |
 | `languages.js` | Languages and levels. Add new ones here |
 | `themes.js` | Themed games: topic themes from `themes/<language>/<theme>.txt` (one word per line) and letter-pattern puzzles picked from the normal answers |
 | `game-image.js` | Draws the board and keyboard picture |
-| `storage.js` | Saves games to `wormle-data.json` so they survive restarts |
+| `storage.js` | Saves games to `wormle-data.json` and player stats to `wormle-players.json`, so they survive restarts |
 | `deploy-commands.js` | Registers the slash commands with Discord |
 | `build-words.js` | Builds `words/*.json` and `review/*.txt` from the frequency lists in `raw/` |
 | `tools/find-exclusions.py` | Finds names, plurals, verb forms and so on for `blocklist/` and `not-answers/` |
@@ -57,4 +65,4 @@ The `<lang>-*.txt` files are made by `tools/find-exclusions.py`, which checks ev
 
 ## Tests
 
-`npm test` checks the game rules and that every word list is playable.
+`npm test` checks the game rules, the stats and leaderboards, and that every word list is playable.

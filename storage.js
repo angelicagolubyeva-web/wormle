@@ -1,56 +1,90 @@
-// Saves games to wormle-data.json so they survive a bot restart.
+// Saves games and player stats to JSON files so they survive a bot restart.
+//   wormle-data.json     every board, keyed by its message ID
+//   wormle-players.json  every player's stats and profile setting, keyed by user ID
+// Both hold Discord IDs, so they are in .gitignore and never committed.
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DATA_FILE = path.join(__dirname, 'wormle-data.json');
-
 // Games older than this are dropped when the bot starts, so the file
-// doesn't grow forever.
+// doesn't grow forever. Player stats are kept forever.
 const KEEP_DAYS = 30;
 const DISCORD_EPOCH = 1420070400000n;
-
-// All games, keyed by the board's message ID.
-let games = {};
 
 // When a Discord message was posted, read from its ID (in milliseconds).
 function messageTime(messageId) {
   return Number((BigInt(messageId) >> 22n) + DISCORD_EPOCH);
 }
 
-function loadFromDisk() {
-  if (!fs.existsSync(DATA_FILE)) return;
+// One JSON file on disk, loaded once and rewritten on every save.
+function jsonFile(name) {
+  const file = path.join(__dirname, name);
+  let data = {};
 
-  try {
-    games = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  } catch (error) {
-    console.error('Could not read saved games, starting fresh:', error);
-    return;
+  if (fs.existsSync(file)) {
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      console.error(`Could not read ${name}, starting fresh:`, error);
+    }
   }
 
-  const cutoff = Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000;
-  for (const messageId of Object.keys(games)) {
-    if (messageTime(messageId) < cutoff) delete games[messageId];
-  }
+  return {
+    data,
+    // Write to a temporary file first and then rename it, so a crash
+    // mid-write can't corrupt the real file.
+    save() {
+      const tempFile = `${file}.tmp`;
+      fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
+      fs.renameSync(tempFile, file);
+    },
+  };
 }
 
-// Write everything to disk. We write to a temporary file first and then
-// rename it, so a crash mid-write can't corrupt the real file.
-function writeToDisk() {
-  const tempFile = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tempFile, JSON.stringify(games, null, 2), 'utf8');
-  fs.renameSync(tempFile, DATA_FILE);
+// ---------- Games ----------
+
+const games = jsonFile('wormle-data.json');
+
+const cutoff = Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000;
+for (const messageId of Object.keys(games.data)) {
+  if (messageTime(messageId) < cutoff) delete games.data[messageId];
 }
 
 function getGame(messageId) {
-  return games[messageId];
+  return games.data[messageId];
 }
 
 function saveGame(messageId, game) {
-  games[messageId] = game;
-  writeToDisk();
+  games.data[messageId] = game;
+  games.save();
 }
 
-loadFromDisk();
+// The newest unfinished board this player has in this channel, for guesses
+// typed into the chat. Returns { messageId, game } or undefined.
+function findActiveGame(channelId, userId) {
+  let found;
+  for (const [messageId, game] of Object.entries(games.data)) {
+    if (game.finished || game.channelId !== channelId || game.ownerId !== userId) continue;
+    if (!found || BigInt(messageId) > BigInt(found.messageId)) found = { messageId, game };
+  }
+  return found;
+}
 
-module.exports = { getGame, saveGame };
+// ---------- Players ----------
+
+const players = jsonFile('wormle-players.json');
+
+function getPlayer(userId) {
+  return players.data[userId];
+}
+
+function allPlayers() {
+  return players.data;
+}
+
+function savePlayer(userId, player) {
+  players.data[userId] = player;
+  players.save();
+}
+
+module.exports = { getGame, saveGame, findActiveGame, getPlayer, allPlayers, savePlayer };

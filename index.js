@@ -1,13 +1,21 @@
 require('dotenv').config({ quiet: true });
 const { Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
 
-const { startWormle, handleWormleComponent, isWormleCommand } = require('./wormle');
+const { startWormle, handleWormleComponent, handleTypedGuess, isWormleCommand } = require('./wormle');
+const { handleProfile, handleLeaderboard } = require('./players');
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+// GuildMessages and MessageContent let players type guesses into the chat.
+// MessageContent must also be switched on in the Discord Developer Portal
+// (your app > Bot > Message Content Intent), or the bot can't log in.
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+});
 
 // Slash commands, by name. Every /wormle... command goes to startWormle.
 const COMMANDS = {
   ping: interaction => interaction.reply('Pong!'),
+  profile: handleProfile,
+  leaderboard: handleLeaderboard,
 };
 
 client.once(Events.ClientReady, readyClient => {
@@ -26,6 +34,10 @@ client.on(Events.InteractionCreate, async interaction => {
     console.error('Error handling interaction:', error);
     await sendErrorMessage(interaction);
   }
+});
+
+client.on(Events.MessageCreate, message => {
+  handleTypedGuess(message).catch(error => console.error('Error handling a typed guess:', error));
 });
 
 // Tell the player something broke, instead of leaving Discord's
