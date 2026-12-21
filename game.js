@@ -1,6 +1,6 @@
 // The rules of Wormle, with no Discord code in them.
 
-const { LANGUAGES, THEMES, GUESSABLE, LEVEL_ORDER, levelOf, difficultyOrder } = require('./languages');
+const { LANGUAGES, LEVELS, TIERS, THEMES, GUESSABLE, levelId, tierOf, difficultyOrder } = require('./languages');
 
 const WORD_LENGTH = 5;
 const MAX_GUESSES = 6;
@@ -17,21 +17,21 @@ function randomItem(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-// Themes are short lists, so a level that has fewer words than this
-// borrows the nearest words from the levels next to it.
+// Themes are short lists, so a tier that has fewer words than this
+// borrows the nearest words from the other tier.
 const MIN_THEME_WORDS = 10;
 
-// A theme's words for one level. Words are sorted from easiest to hardest;
-// the level takes its own block, widened to MIN_THEME_WORDS if needed.
-function themeLevel(list, language, level) {
+// A theme's common or rare words. Words are sorted from most common to
+// rarest; the tier takes its own block, widened to MIN_THEME_WORDS if needed.
+function themeTier(list, language, tier) {
   const sorted = [...list].sort((a, b) => difficultyOrder(language, a) - difficultyOrder(language, b));
-  const wanted = LEVEL_ORDER.indexOf(level);
-  const levelAt = i => LEVEL_ORDER.indexOf(levelOf(language, sorted[i]));
+  const wanted = TIERS.indexOf(tier);
+  const tierAt = i => TIERS.indexOf(tierOf(language, sorted[i]));
 
   let from = 0;
-  while (from < sorted.length && levelAt(from) < wanted) from++;
+  while (from < sorted.length && tierAt(from) < wanted) from++;
   let to = from;
-  while (to < sorted.length && levelAt(to) === wanted) to++;
+  while (to < sorted.length && tierAt(to) === wanted) to++;
 
   while (to - from < MIN_THEME_WORDS && (from > 0 || to < sorted.length)) {
     if (to < sorted.length) to++;
@@ -42,11 +42,14 @@ function themeLevel(list, language, level) {
 
 // The list of possible answers for these settings, or undefined if none.
 function answerList({ language, level, theme }) {
+  const { tiers } = LEVELS[levelId(level)];
+  const words = LANGUAGES[language]?.words;
   const list = theme
     ? THEMES[theme]?.words[language]
-    : LANGUAGES[language]?.words[level];
+    : words && tiers.flatMap(tier => words[tier]);
   if (!list?.length) return undefined;
-  return theme ? themeLevel(list, language, level) : list;
+  if (!theme || tiers.length > 1) return list;
+  return themeTier(list, language, tiers[0]);
 }
 
 // Create a new game object. Returns null if there are no words available.
@@ -58,7 +61,7 @@ function newGame(settings, ownerId) {
     ownerId,                   // Discord ID of the player who owns this game
     word: randomItem(list),
     language: settings.language,
-    level: settings.level,
+    level: levelId(settings.level),
     theme: settings.theme ?? null,
     guesses: [],
     finished: false,

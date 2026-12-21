@@ -85,7 +85,7 @@ function buildThemes(languages) {
   for (const [id, { name, test }] of Object.entries(PATTERNS)) {
     const words = {};
     for (const [code, language] of Object.entries(languages)) {
-      const answers = [...language.words.easy, ...language.words.medium, ...language.words.hard];
+      const answers = [...language.words.common, ...language.words.rare];
       words[code] = answers.filter(word => test(word, language));
     }
     themes[id] = { name, kind: 'puzzle', words };

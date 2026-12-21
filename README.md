@@ -1,6 +1,6 @@
 # 🐛 Wormle
 
-A Wordle-style word game for Discord, in English, Russian, Ukrainian and German, with difficulty levels and themed word lists.
+A Wordle-style word game for Discord, in English, Russian, Ukrainian and German, with common and rare words and themed word lists.
 
 ## Setup
 
@@ -39,11 +39,13 @@ To change the window, edit the files in `activity/`. `npm start` rebuilds it eac
 | **🪟 Play in a window** | Opens the game window (see above), starting on the same language and theme |
 | `/leaderboard` | The server's best players. `ranking`: most wins (default), most games, best win rate, fewest guesses per win, longest streak |
 
-Every command answers with **Easy**, **Medium** and **Hard** buttons:
+Every command answers with three buttons for which words to play with:
 
-- 🟢 Easy: everyday words anyone knows, like APPLE
-- 🟡 Medium: trickier words, like SWORD
-- 🔴 Hard: rare, complex words, like ADAGE
+- 🌍 All words: every answer, common and rare
+- 🟢 Common: everyday words, like APPLE, HOUSE, RIVER
+- 🔴 Rare: words even native speakers rarely hear, like ADAGE, QUASH, SCION
+
+Each language shows example words in that language (set in `languages.js`). Any word in the dictionary can be guessed whichever you pick; the choice only changes the answer.
 
 To guess, just type the word in the chat: the bot plays it on your newest board in that channel and deletes your message. **Enter a guess** still opens the typing box if you prefer it. You get six tries. Only the player who started a board can play on it.
 
@@ -68,18 +70,18 @@ Every finished game counts towards your stats. Abandoning a game after your firs
 | `deploy-commands.js` | Registers the slash commands with Discord |
 | `build-words.js` | Builds `words/*.json` and `review/*.txt` from the frequency lists in `raw/` |
 | `tools/find-exclusions.py` | Finds names, plurals, verb forms and so on for `blocklist/` and `not-answers/` |
-| `tools/rate-difficulty.py` | Rates how hard each English word is, for `difficulty/en.txt` |
+| `tools/rate-difficulty.py` | Rates each English word common or rare, for `difficulty/en.txt` |
 
 ## Word lists
 
-`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (easy, medium, hard and the full list of allowed guesses) and a readable `review/<lang>.txt`.
+`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (common and rare answers, and the full list of allowed guesses) and a readable `review/<lang>.txt`.
 
 Two folders decide which words are left out:
 
 - `blocklist/`: words that are never allowed, not even as a guess. `<lang>-names.txt` holds names (HENRY, PARIS) and `<lang>-unknown.txt` holds words no dictionary knows (DOESN, and Russian words in the Ukrainian list).
 - `not-answers/`: words you can still guess but that are never the answer, so every answer is a plain dictionary form: `<lang>-plurals.txt`, `<lang>-verb-forms.txt` (GOING, TAKEN, KOMMT, ЗНАЮТ), `<lang>-word-forms.txt` (other forms: OLDER, GUTEN, ЭТОГО, НОВАЯ), `<lang>-abbreviations.txt` (also slang), `<lang>-swears.txt`, and `de-maybe-names.txt` (German words that are probably names).
 
-Levels are about how hard a word is. For English, `difficulty/en.txt` rates every word: words learners meet early (CEFR A1-A2, like APPLE) are easy, B1-B2 medium, C1-C2 hard, and words the CEFR lists don't have are rated by how common they are across books, news and the web. Very rare words are left out of the answers but can still be guessed. The other languages are cut into thirds by how common their words are. To rate again, see the top of `tools/rate-difficulty.py`. To move a word yourself, change its level in `difficulty/en.txt` and rebuild.
+Every answer is common or rare. For English, `difficulty/en.txt` rates every word: a word is rare when it is uncommon across books, news and the web (wordfreq Zipf below 3.1, like ADAGE), unless language learners meet it early (CEFR A1-B1). Very rare words are left out of the answers but can still be guessed. In the other languages, the rarest third of the answers is rare. To rate again, see the top of `tools/rate-difficulty.py`. To move a word yourself, change `common` or `rare` on its line in `difficulty/en.txt` and rebuild.
 
 The `<lang>-*.txt` files are made by `tools/find-exclusions.py`, which checks every word against real dictionaries (see the top of that file for what it needs). To remove a word by hand, add it to `blocklist/<lang>.txt` or `not-answers/<lang>.txt`, then rebuild.
 

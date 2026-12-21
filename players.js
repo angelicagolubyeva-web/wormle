@@ -2,7 +2,7 @@
 
 const { EmbedBuilder, MessageFlags } = require('discord.js');
 
-const { LEVELS } = require('./languages');
+const { LEVELS, levelId } = require('./languages');
 const { isWon } = require('./game');
 const { BOARDS, MIN_GAMES, newPlayer, addResult, winRate, averageGuesses, leaderboard } = require('./stats');
 const { getPlayer, allPlayers, savePlayer } = require('./storage');
@@ -56,12 +56,16 @@ function profileEmbed(user, player) {
     { name: 'Wins by guess', value: distributionChart(player) },
   );
 
+  // Results from before All / Common / Rare count toward the closest level.
+  const totals = {};
+  for (const [id, { played, won }] of Object.entries(player.byLevel)) {
+    const total = (totals[levelId(id)] ??= { played: 0, won: 0 });
+    total.played += played;
+    total.won += won;
+  }
   const levels = Object.entries(LEVELS)
-    .filter(([id]) => player.byLevel[id])
-    .map(([id, level]) => {
-      const { played, won } = player.byLevel[id];
-      return `${level.emoji} ${level.name}: ${won}/${played} won`;
-    });
+    .filter(([id]) => totals[id])
+    .map(([id, level]) => `${level.emoji} ${level.name}: ${totals[id].won}/${totals[id].played} won`);
   if (levels.length) embed.addFields({ name: 'By difficulty', value: levels.join('\n') });
 
   return embed.setFooter({ text: player.public ? '🌍 Public profile' : '🔒 Private profile' });
