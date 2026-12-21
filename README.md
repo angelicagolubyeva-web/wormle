@@ -33,6 +33,13 @@ The window is a small web page that the bot serves on your computer. Discord nee
 5. **Turn it on.** Go to **Activities** > **Settings** and enable Activities. Under **Installation**, tick both **User Install** and **Guild Install**.
 6. Run `npm install`, `npm run deploy` and `npm start`. You should see `Game window running at http://localhost:3000`.
 
+**If the window is blank or stuck:**
+
+- Open your tunnel address (the `trycloudflare.com` one) in Safari. You should see *"The game window server is working!"*. If you don't, the tunnel or the bot isn't running, or the tunnel points at the wrong port.
+- Check that **URL Mappings** has your current tunnel address. It changes every time the tunnel restarts.
+- Watch the bot's Terminal window while you open the window. It prints `Game window: page opened` when Discord reaches it, and says why if signing in fails (usually a wrong `CLIENT_SECRET`).
+- `port 3000 is already in use` means another copy of the bot is still running. Close it (Ctrl+C in its Terminal window), or run `lsof -i :3000` to see what holds the port.
+
 **Who can open it.** Until Discord verifies your app, the window works only in servers with fewer than 25 members, and only for you, your developer team and up to 50 **App Testers**. Testers must be your Discord friends. To add one, open **App Testers** in the Developer Portal and enter their username. They accept the email invite, then turn on **Application Test Mode** (User Settings > Advanced) and paste in your Application ID. Everyone else can still play on boards in the chat. Opening the window to everyone needs Discord's app verification and then **Discovery**. See [How can users discover and play my Activity?](https://support-dev.discord.com/hc/en-us/articles/21204493235991)
 
 To change the window, edit the files in `activity/`. `npm start` rebuilds it each time.

@@ -34,9 +34,28 @@ async function api(action, body = {}) {
   return data;
 }
 
+// Gives up on a step that never finishes, so the window can say what's wrong.
+function withTimeout(promise, seconds, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), seconds * 1000);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function signIn() {
+  // Discord adds frame_id to the address when it opens the window. Without
+  // it, the page was opened in a normal browser: the server works, but the
+  // game needs Discord.
+  if (!new URLSearchParams(location.search).has('frame_id')) {
+    throw new Error('The game window server is working! Open Wormle from Discord to play.');
+  }
+
+  setMessage('Connecting to Discord…');
   discord = new DiscordSDK(CLIENT_ID);
-  await discord.ready();
+  await withTimeout(discord.ready(), 15, 'Discord didn’t answer. Close the window and open it again.');
+
+  setMessage('Signing in…');
 
   const { code } = await discord.commands.authorize({
     client_id: CLIENT_ID,
@@ -51,7 +70,7 @@ async function signIn() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code }),
   });
-  if (!response.ok) throw new Error('Could not sign in to Wormle.');
+  if (!response.ok) throw new Error('Could not sign in to Wormle. The bot’s Terminal window says why.');
   ({ session } = await response.json());
 }
 
