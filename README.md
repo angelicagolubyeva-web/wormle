@@ -17,7 +17,7 @@ Wormle can also open in its own window inside Discord (a Discord *Activity*), li
 The window is a small web page that the bot serves on your computer. Discord needs a public `https://` address for it. A free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) gives you one with no account. The address changes each time the tunnel restarts (not when the bot restarts), so then you paste the new one into the Developer Portal. Like the bot itself, it only works while your Mac is on.
 
 1. **Client secret.** In the [Developer Portal](https://discord.com/developers/applications), open your app > **OAuth2**. Copy the **Client Secret** into `.env` as `CLIENT_SECRET`. Under **Redirects**, add `https://127.0.0.1` and save (Discord wants one, even though Wormle doesn't use it).
-2. **Get `cloudflared`** (once). On macOS 13 or newer, just download it from [Cloudflare's releases](https://github.com/cloudflare/cloudflared/releases) (or `brew install cloudflared`). On macOS 12 Monterey, today's downloads don't run, so build it yourself with Go 1.26, the last Go that runs on Monterey:
+2. **Get `cloudflared`** (once). On macOS 15 or newer, just run `brew install cloudflared` or download it from [Cloudflare's releases](https://github.com/cloudflare/cloudflared/releases). Those downloads need macOS 15, so on older Macs (including 12 Monterey) build it yourself with Go 1.26, the last Go that runs on Monterey:
    - Install Go 1.26.12: [Intel Mac](https://go.dev/dl/go1.26.12.darwin-amd64.pkg) or [Apple chip Mac](https://go.dev/dl/go1.26.12.darwin-arm64.pkg) (Apple menu > About This Mac shows which you have). Then close and reopen Terminal.
    - In Terminal:
      ```
