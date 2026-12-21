@@ -6,7 +6,7 @@
 //    file. A theme with no file for a language isn't offered in it.
 //
 //  - Letter-pattern themes (double letters...): picked automatically from
-//    the language's normal answers (easy + hard), so they work in every
+//    the language's normal answers (all levels), so they work in every
 //    language and follow the word lists whenever they are rebuilt.
 //
 // To add a theme, add a line to TOPICS or PATTERNS, then re-run
@@ -85,7 +85,7 @@ function buildThemes(languages) {
   for (const [id, { name, test }] of Object.entries(PATTERNS)) {
     const words = {};
     for (const [code, language] of Object.entries(languages)) {
-      const answers = [...language.words.easy, ...language.words.hard];
+      const answers = [...language.words.easy, ...language.words.medium, ...language.words.hard];
       words[code] = answers.filter(word => test(word, language));
     }
     themes[id] = { name, kind: 'puzzle', words };
