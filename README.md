@@ -22,7 +22,7 @@ The window is a small web page that the bot serves on your computer. Discord nee
 4. **Turn it on.** Go to **Activities** > **Settings** and enable Activities. Under **Installation**, tick both **User Install** and **Guild Install**.
 5. Run `npm install`, `npm run deploy` and `npm start`. You should see `Game window running at http://localhost:3000`.
 
-While the app is new, Discord may only let you and your app's developer team (or App Testers) open the window. If friends can't open it, add them under **App Testers** in the Developer Portal.
+**Who can open it.** Until Discord verifies your app, the window works only in servers with fewer than 25 members, and only for you, your developer team and up to 50 **App Testers**. Testers must be your Discord friends. To add one, open **App Testers** in the Developer Portal and enter their username. They accept the email invite, then turn on **Application Test Mode** (User Settings > Advanced) and paste in your Application ID. Everyone else can still play on boards in the chat. Opening the window to everyone needs Discord's app verification and then **Discovery**. See [How can users discover and play my Activity?](https://support-dev.discord.com/hc/en-us/articles/21204493235991)
 
 To change the window, edit the files in `activity/`. `npm start` rebuilds it each time.
 
