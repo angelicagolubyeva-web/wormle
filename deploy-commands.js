@@ -78,6 +78,7 @@ const commands = [
 ].map(command => command.toJSON());
 
 const { DISCORD_TOKEN, CLIENT_ID, GUILD_ID } = process.env;
+const ENTRY_POINT = 4; // Discord's command type for an Activity's Launch command
 const rest = new REST().setToken(DISCORD_TOKEN);
 
 (async () => {
@@ -86,8 +87,20 @@ const rest = new REST().setToken(DISCORD_TOKEN);
       ? Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID)
       : Routes.applicationCommands(CLIENT_ID);
 
-    await rest.put(route, { body: commands });
-    console.log(`Registered ${commands.length} commands${GUILD_ID ? ' in your test server' : ''}.`);
+    // Turning on the game window (Activities) adds a "Launch" command to the
+    // app. Keep it, since replacing the command list would otherwise drop it.
+    const body = [...commands];
+    if (!GUILD_ID) {
+      const existing = await rest.get(route);
+      const launch = existing.find(command => command.type === ENTRY_POINT);
+      if (launch) {
+        const { id, name, description, type, handler, integration_types, contexts } = launch;
+        body.push({ id, name, description, type, handler, integration_types, contexts });
+      }
+    }
+
+    await rest.put(route, { body });
+    console.log(`Registered ${body.length} commands${GUILD_ID ? ' in your test server' : ''}.`);
   } catch (error) {
     console.error(error);
   }

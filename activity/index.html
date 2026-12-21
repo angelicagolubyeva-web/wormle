@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Wormle</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-client-id="%CLIENT_ID%">
+  <main id="app">
+    <header>
+      <h1>🐛 Wormle</h1>
+      <p id="settings-label"></p>
+    </header>
+
+    <p id="message" class="message">Loading…</p>
+
+    <!-- Start screen: language, words and difficulty -->
+    <section id="start" hidden>
+      <h2>Language</h2>
+      <div id="languages" class="choices"></div>
+
+      <h2>Words</h2>
+      <div id="modes" class="choices"></div>
+      <select id="theme-select" hidden></select>
+
+      <h2>Difficulty</h2>
+      <div id="levels" class="levels"></div>
+    </section>
+
+    <!-- The game -->
+    <section id="game" hidden>
+      <div id="board" class="board"></div>
+      <div id="result" class="result" hidden></div>
+      <div id="keyboard" class="keyboard"></div>
+      <div class="actions">
+        <button id="abandon" class="small danger" type="button">Give up</button>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

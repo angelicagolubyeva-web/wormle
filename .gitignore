@@ -11,6 +11,11 @@ wormle-data.json
 wormle-data.json.tmp
 wormle-players.json
 wormle-players.json.tmp
+wormle-window.json
+wormle-window.json.tmp
+
+# The game window's built script (npm start rebuilds it)
+activity/dist/
 
 # OS clutter
 .DS_Store
