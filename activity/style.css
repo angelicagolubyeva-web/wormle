@@ -17,11 +17,15 @@
   --panel: #2B2D31;
   --text: #FFFFFF;
   --muted: #B5BAC1;
-  --tile: 56px;
-  --key-w: 44px;
-  --key-h: 54px;
-  --gap: 6px;
-  --radius: 8px;
+  --gap: 5px;
+  --radius: 7px;
+
+  /* Sizes follow the window, so the board and keyboard always fit, even in
+     Discord's small Activity panel. main.js sets --key-rows (3 or 4). */
+  --key-rows: 3;
+  --key-h: clamp(32px, 8vh, 46px);
+  --key-w: min(38px, calc((100vw - 16px - 11 * var(--gap)) / 12));
+  --tile: clamp(26px, calc((100vh - 84px - var(--key-rows) * (var(--key-h) + var(--gap)) - 5 * var(--gap)) / 6), 50px);
 }
 
 * { box-sizing: border-box; }
@@ -38,19 +42,30 @@ html, body {
 }
 
 main {
-  max-width: 640px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 12px 8px 24px;
+  padding: 8px 8px 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
-header { text-align: center; }
-h1 { margin: 0; font-size: 28px; }
-h2 { margin: 16px 0 8px; font-size: 16px; color: var(--muted); font-weight: bold; }
-#settings-label { margin: 4px 0 0; color: var(--muted); font-size: 14px; min-height: 1em; }
+/* One slim line: title, settings, and Give up on the right. */
+header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 28px;
+  position: relative;
+}
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 14px 0 6px; font-size: 14px; color: var(--muted); font-weight: bold; }
+#settings-label { margin: 0; color: var(--muted); font-size: 13px; }
+#settings-label:empty { display: none; }
+#abandon { position: absolute; right: 0; }
 
 .message { color: var(--muted); text-align: center; margin: 0; }
 .message:empty { display: none; }
@@ -101,7 +116,7 @@ select {
 
 /* ---------- Board ---------- */
 
-#game { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+#game { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 
 .board { display: grid; gap: var(--gap); }
 .row { display: grid; grid-template-columns: repeat(5, var(--tile)); gap: var(--gap); }
@@ -114,19 +129,30 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
+  font-size: calc(var(--tile) * 0.5);
   font-weight: bold;
 }
 .tile.typed { border-color: var(--typed); animation: pop 0.1s ease-out; }
-.tile.correct, .tile.present, .tile.absent { border: none; animation: flip 0.3s ease-out; }
 .row.shake { animation: shake 0.4s; }
 
 .correct { background: var(--correct); }
 .present { background: var(--present); }
 .absent { background: var(--absent); }
+.tile.correct { border-color: var(--correct); }
+.tile.present { border-color: var(--present); }
+.tile.absent { border-color: var(--absent); }
+
+/* A guessed tile turns over and shows its colour half-way, like Wordle.
+   main.js staggers the tiles; keep 0.5s in step with FLIP there. */
+.tile.reveal { animation: flip 0.5s ease-in-out backwards; }
 
 @keyframes pop { 50% { transform: scale(1.08); } }
-@keyframes flip { 0% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+@keyframes flip {
+  0% { transform: rotateX(0); background: transparent; border-color: var(--typed); }
+  49% { background: transparent; border-color: var(--typed); }
+  50% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0); }
+}
 @keyframes shake {
   20%, 60% { transform: translateX(-6px); }
   40%, 80% { transform: translateX(6px); }
@@ -134,14 +160,14 @@ select {
 
 /* ---------- Keyboard ---------- */
 
-.keyboard { display: flex; flex-direction: column; gap: var(--gap); align-items: center; margin-top: 8px; }
+.keyboard { display: flex; flex-direction: column; gap: var(--gap); align-items: center; }
 .key-row { display: flex; gap: var(--gap); }
 
 .key {
   width: var(--key-w);
   height: var(--key-h);
   background: var(--unused);
-  font-size: 22px;
+  font-size: calc(var(--key-h) * 0.4);
   font-weight: bold;
   padding: 0;
   touch-action: manipulation;
@@ -149,7 +175,7 @@ select {
 .key.correct { background: var(--correct); }
 .key.present { background: var(--present); }
 .key.absent { background: var(--absent); }
-.key.wide { width: calc(var(--key-w) * 1.5); font-size: 14px; }
+.key.wide { width: calc(var(--key-w) * 1.5); font-size: calc(var(--key-h) * 0.24); }
 .key:active { filter: brightness(1.2); }
 
 /* ---------- After the game ---------- */
@@ -184,7 +210,6 @@ select {
 .result .buttons button { padding: 10px 16px; background: var(--correct); }
 .result .buttons button.secondary { background: var(--absent); }
 
-.actions { margin-top: 6px; }
 .small { padding: 6px 12px; font-size: 13px; background: var(--absent); }
 .small.danger:hover { background: #A12D2D; }
 
@@ -201,16 +226,4 @@ select {
   border-radius: var(--radius);
   font-size: 15px;
   z-index: 10;
-}
-
-/* ---------- Small screens (phones) ---------- */
-
-@media (max-width: 560px) {
-  :root { --key-w: min(44px, calc((100vw - 16px - 11 * 4px) / 12)); --key-h: 50px; --gap: 4px; }
-  .key { font-size: 19px; }
-  .key.wide { font-size: 10px; }
-}
-@media (max-height: 640px) {
-  :root { --tile: 46px; --key-h: 44px; }
-  .tile { font-size: 24px; }
 }
