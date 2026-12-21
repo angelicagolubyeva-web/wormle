@@ -27,8 +27,13 @@ const {
 } = require('./game');
 const { getGame, saveGame, findActiveGame } = require('./storage');
 const { recordGame } = require('./players');
-const { setPendingSettings, activityEnabled } = require('./activity-server');
+const { setPendingSettings, setActivitiesOn, windowButtonEnabled } = require('./activity-server');
 const { renderGameImage } = require('./game-image');
+
+// Discord's error when the app can't open Activities (they're off in the portal).
+const ACTIVITIES_OFF = 50234;
+const ACTIVITIES_OFF_HELP = 'Game window: Activities are off for this app. Turn them on in the Developer Portal '
+  + '(your app > Activities > Settings), then restart the bot. See "The game window" in the README.';
 
 // Button and modal IDs. Every one starts with "wormle_".
 const IDS = {
@@ -169,7 +174,7 @@ function buildLevelPicker({ language, theme }) {
   const rows = [new ActionRowBuilder().addComponents(buttons)];
 
   // The game window, when it is set up (see activity-server.js).
-  if (activityEnabled()) {
+  if (windowButtonEnabled()) {
     embed.setDescription(`${embed.data.description}
 
 Or play in a game window with a keyboard you can click.`);
@@ -243,7 +248,17 @@ async function handleWormleComponent(interaction) {
   if (interaction.customId.startsWith(`${IDS.window}:`)) {
     const [, language, theme] = interaction.customId.split(':');
     setPendingSettings(interaction.user.id, { language, theme: theme === '-' ? null : theme });
-    await interaction.launchActivity();
+    try {
+      await interaction.launchActivity();
+    } catch (error) {
+      if (error.code !== ACTIVITIES_OFF) throw error;
+      // Activities aren't switched on in the Developer Portal yet: hide the
+      // button until the bot restarts, and tell the player instead of crashing.
+      setActivitiesOn(false);
+      console.log(ACTIVITIES_OFF_HELP);
+      await whisper(interaction, 'The game window isn’t set up yet. Pick a difficulty above to play here in the chat!')
+        .catch(() => {}); // Discord may not accept a second answer to this click
+    }
     return true;
   }
 

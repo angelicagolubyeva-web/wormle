@@ -38,6 +38,19 @@ function activityEnabled() {
   return Boolean(process.env.CLIENT_SECRET);
 }
 
+// Whether Activities are switched on for the app in the Developer Portal.
+// index.js checks when the bot starts; null means not checked yet.
+let activitiesOn = null;
+
+function setActivitiesOn(on) {
+  activitiesOn = on;
+}
+
+// Show the "Play in a window" button only when the window can really open.
+function windowButtonEnabled() {
+  return activityEnabled() && activitiesOn !== false;
+}
+
 // Swaps the code from the window's sign-in for the player's Discord ID.
 async function signIn(code) {
   const tokenResponse = await fetch(`${DISCORD_API}/oauth2/token`, {
@@ -242,4 +255,6 @@ function startActivityServer(port) {
   return server;
 }
 
-module.exports = { startActivityServer, setPendingSettings, activityEnabled, API };
+module.exports = {
+  startActivityServer, setPendingSettings, activityEnabled, setActivitiesOn, windowButtonEnabled, API,
+};
