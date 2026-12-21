@@ -1,5 +1,5 @@
 {
-  "easy": [
+  "common": [
     "NICHT",
     "HABEN",
     "SCHON",
@@ -529,9 +529,7 @@
     "FRECH",
     "MÜNZE",
     "MINUS",
-    "FIRST"
-  ],
-  "medium": [
+    "FIRST",
     "TAFEL",
     "RUDER",
     "SELBE",
@@ -1063,7 +1061,7 @@
     "LODGE",
     "ORGEL"
   ],
-  "hard": [
+  "rare": [
     "BRÜHE",
     "PANDA",
     "DUZEN",

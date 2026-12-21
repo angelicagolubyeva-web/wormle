@@ -14,7 +14,7 @@ const {
   TextInputStyle,
 } = require('discord.js');
 
-const { LANGUAGES, LEVELS, THEMES } = require('./languages');
+const { LANGUAGES, LEVELS, THEMES, levelId, levelAbout } = require('./languages');
 const {
   MAX_GUESSES,
   answerList,
@@ -45,9 +45,9 @@ const IDS = {
 function describeSettings(game) {
   const parts = [LANGUAGES[game.language].name];
   if (game.theme) parts.push(THEMES[game.theme].name);
-  // Games saved before Medium existed may have no level.
-  const level = LEVELS[game.level];
-  if (level) parts.push(`${level.emoji} ${level.name}`);
+  // Games saved before All / Common / Rare get the closest new level.
+  const level = LEVELS[levelId(game.level)];
+  parts.push(`${level.emoji} ${level.name}`);
   return parts.join(' · ');
 }
 
@@ -150,21 +150,21 @@ function isWormleCommand(name) {
   return name.startsWith('wormle');
 }
 
-// The difficulty picker that every command answers with.
+// The word picker (All words / Common / Rare) that every command answers with.
 function buildLevelPicker({ language, theme }) {
-  const lines = Object.values(LEVELS).map(level => `${level.emoji} **${level.name}**: ${level.about}`);
+  const lines = Object.entries(LEVELS).map(([id, level]) => `${level.emoji} **${level.name}**: ${levelAbout(id, language)}`);
   const title = theme ? `🐛 Wormle · ${THEMES[theme].name}` : '🐛 Wormle';
 
   const embed = new EmbedBuilder()
     .setTitle(title)
-    .setDescription(`Pick a difficulty to start!\n\n${lines.join('\n')}`)
+    .setDescription(`Pick which words to play with!\n\n${lines.join('\n')}`)
     .setFooter({ text: LANGUAGES[language].name })
     .setColor(0x538D4E);
 
   const buttons = Object.entries(LEVELS).map(([id, level]) => button(
     `${IDS.level}:${id}:${language}:${theme ?? '-'}`,
     `${level.emoji} ${level.name}`,
-    ButtonStyle.Secondary,
+    id === 'all' ? ButtonStyle.Success : ButtonStyle.Secondary,
   ));
   const rows = [new ActionRowBuilder().addComponents(buttons)];
 
@@ -199,7 +199,7 @@ async function startWormle(interaction) {
     theme: interaction.options.getString('theme') ?? interaction.options.getString('puzzle'),
   };
 
-  if (!answerList({ ...settings, level: 'easy' })) {
+  if (!answerList({ ...settings, level: 'all' })) {
     await whisper(interaction, 'Sorry, there are no words for that combination yet. Try English!');
     return;
   }

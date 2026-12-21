@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
-const { LANGUAGES, LEVELS, THEMES } = require('./languages');
+const { LANGUAGES, LEVELS, THEMES, levelAbout } = require('./languages');
 const { MAX_GUESSES, answerList, newGame, getBoardRows, getLetterStates, normalizeGuess, makeGuess, isWon } = require('./game');
 const { getWindowGame, saveWindowGame, getPlayer } = require('./storage');
 const { recordGame } = require('./players');
@@ -70,12 +70,19 @@ async function signIn(code) {
 function options() {
   return {
     languages: Object.entries(LANGUAGES).map(([id, language]) => ({ id, name: language.name })),
-    levels: Object.entries(LEVELS).map(([id, level]) => ({ id, ...level })),
+    // about: the line under each button, by language (its examples are in
+    // that language).
+    levels: Object.entries(LEVELS).map(([id, level]) => ({
+      id,
+      name: level.name,
+      emoji: level.emoji,
+      about: Object.fromEntries(Object.keys(LANGUAGES).map(code => [code, levelAbout(id, code)])),
+    })),
     themes: Object.entries(THEMES).map(([id, theme]) => ({
       id,
       name: theme.name,
       kind: theme.kind,
-      languages: Object.keys(LANGUAGES).filter(code => answerList({ language: code, level: 'easy', theme: id })),
+      languages: Object.keys(LANGUAGES).filter(code => answerList({ language: code, level: 'all', theme: id })),
     })),
   };
 }

@@ -13,6 +13,8 @@ const LANGUAGES = {
     command: 'wormle',
     english: 'English',
     words: require('./words/en.json'),
+    // Shown on the Common and Rare buttons.
+    examples: { common: ['APPLE', 'HOUSE', 'RIVER'], rare: ['ADAGE', 'QUASH', 'SCION'] },
     alphabet: /^[A-Z]{5}$/,
     vowels: 'AEIOU',
     keyboard: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'],
@@ -22,6 +24,8 @@ const LANGUAGES = {
     command: 'wormle-russian',
     english: 'Russian',
     words: require('./words/ru.json'),
+    // Shown on the Common and Rare buttons.
+    examples: { common: ['КОШКА', 'ГОРОД', 'ЖИЗНЬ'], rare: ['СКЛЕП', 'ХОЛСТ', 'ВЕНЕЦ'] },
     alphabet: /^[А-Я]{5}$/,
     vowels: 'АЕИОУЫЭЮЯ',
     keyboard: ['ЙЦУКЕНГШЩЗХЪ', 'ФЫВАПРОЛДЖЭ', 'ЯЧСМИТЬБЮ'],
@@ -33,6 +37,8 @@ const LANGUAGES = {
     command: 'wormle-ukrainian',
     english: 'Ukrainian',
     words: require('./words/uk.json'),
+    // Shown on the Common and Rare buttons.
+    examples: { common: ['МІСТО', 'КНИГА', 'ЖИТТЯ'], rare: ['КОКОН', 'ВУАЛЬ', 'РУСЛО'] },
     alphabet: /^[АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ]{5}$/,
     vowels: 'АЕЄИІЇОУЮЯ',
     keyboard: ['ЙЦУКЕНГШЩЗХЇ', 'ФІВАПРОЛДЖЄ', 'ҐЯЧСМИТЬБЮ'],
@@ -42,22 +48,37 @@ const LANGUAGES = {
     command: 'wormle-german',
     english: 'German',
     words: require('./words/de.json'),
+    // Shown on the Common and Rare buttons.
+    examples: { common: ['APFEL', 'WOLKE', 'LEBEN'], rare: ['IMKER', 'ABTEI', 'KLUFT'] },
     alphabet: /^[A-ZÄÖÜ]{5}$/,
     vowels: 'AEIOUÄÖÜ',
     keyboard: ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', 'YXCVBNM'],
   },
 };
 
-// Difficulty levels. Players pick one with a button before every game.
-// Each level is about how hard the words are: words/<language>.json has a
-// list for each, sorted by build-words.js (English uses learner levels, see
-// tools/rate-difficulty.py).
+// Every answer is common (like APPLE) or rare (like ADAGE, a word even
+// native speakers seldom hear): words/<language>.json has a list of each,
+// made by build-words.js (English uses tools/rate-difficulty.py).
+const TIERS = ['common', 'rare'];
+
+// What players pick with a button before every game: which answers to play.
 const LEVELS = {
-  easy: { name: 'Easy', emoji: '🟢', about: 'everyday words anyone knows, like APPLE' },
-  medium: { name: 'Medium', emoji: '🟡', about: 'trickier words, like SWORD' },
-  hard: { name: 'Hard', emoji: '🔴', about: 'rare, complex words, like ADAGE' },
+  all: { name: 'All words', emoji: '🌍', tiers: TIERS },
+  common: { name: 'Common', emoji: '🟢', tiers: ['common'] },
+  rare: { name: 'Rare', emoji: '🔴', tiers: ['rare'] },
 };
-const LEVEL_ORDER = Object.keys(LEVELS);
+
+// Games saved before these levels existed.
+const OLD_LEVELS = { easy: 'common', medium: 'common', hard: 'rare' };
+const levelId = level => (LEVELS[level] ? level : OLD_LEVELS[level] ?? 'all');
+
+// The line under a level's button, with examples in the game's language.
+function levelAbout(level, code) {
+  const { examples } = LANGUAGES[code];
+  if (level === 'common') return `everyday words, like ${examples.common.join(', ')}`;
+  if (level === 'rare') return `words even native speakers rarely hear, like ${examples.rare.join(', ')}`;
+  return 'every word, common and rare';
+}
 
 // Themed word lists live in themes.js and the themes/ folder.
 const THEMES = buildThemes(LANGUAGES);
@@ -66,9 +87,9 @@ const THEMES = buildThemes(LANGUAGES);
 // any themed answers, so an answer is never rejected as "not a word".
 // Built once at startup; a Set makes each lookup instant.
 const GUESSABLE = {};
-// How hard each word is, for sorting themes: { WORD: { level, order } }.
-// The answer lists say it first; difficulty/<language>.txt covers theme
-// words that aren't answers; anything else counts as hard.
+// Whether each word is common or rare, for sorting themes. The answer
+// lists say it first; difficulty/<language>.txt covers theme words that
+// aren't answers; anything else counts as rare.
 const DIFFICULTY = {};
 
 for (const [code, language] of Object.entries(LANGUAGES)) {
@@ -82,22 +103,25 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
   if (fs.existsSync(file)) {
     for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
       const [word, level] = line.trim().split(' ');
-      if (LEVELS[level]) rated.set(word, level);
+      if (TIERS.includes(level)) rated.set(word, level);
     }
   }
-  for (const level of LEVEL_ORDER) {
-    for (const word of language.words[level]) rated.set(word, level);
+  for (const tier of TIERS) {
+    for (const word of language.words[tier]) rated.set(word, tier);
   }
 
-  // Within a level, more common words (earlier in valid) come first.
+  // Within a tier, more common words (earlier in valid) come first.
   const rank = new Map(language.words.valid.map((word, i) => [word, i]));
   DIFFICULTY[code] = word => {
-    const level = rated.get(word) ?? 'hard';
-    return { level, order: LEVEL_ORDER.indexOf(level) * 1e6 + (rank.get(word) ?? 1e5) };
+    const tier = rated.get(word) ?? 'rare';
+    return { tier, order: TIERS.indexOf(tier) * 1e6 + (rank.get(word) ?? 1e5) };
   };
 }
 
-const levelOf = (code, word) => DIFFICULTY[code](word).level;
+const tierOf = (code, word) => DIFFICULTY[code](word).tier;
 const difficultyOrder = (code, word) => DIFFICULTY[code](word).order;
 
-module.exports = { LANGUAGES, LEVELS, LEVEL_ORDER, THEMES, GUESSABLE, levelOf, difficultyOrder };
+module.exports = {
+  LANGUAGES, LEVELS, TIERS, THEMES, GUESSABLE,
+  levelId, levelAbout, tierOf, difficultyOrder,
+};

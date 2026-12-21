@@ -143,7 +143,7 @@ function renderStart() {
   $('levels').replaceChildren(...options.levels.map(level => {
     const button = el('button', '', `${level.emoji} ${level.name}`);
     button.type = 'button';
-    button.append(el('small', '', level.about));
+    button.append(el('small', '', level.about[chosen.language]));
     button.addEventListener('click', () => startGame({
       language: chosen.language,
       level: level.id,

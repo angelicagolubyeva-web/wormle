@@ -12,7 +12,9 @@ const LANGUAGES = {
 // At most this many answers, the most common first. Only plain dictionary
 // forms can be answers, so some languages have fewer.
 const MAX_ANSWERS = 2500;
-const LEVELS = ['easy', 'medium', 'hard'];
+// Every answer is common or rare. Without a difficulty file, the rarest
+// RARE_SHARE of the answers are rare.
+const RARE_SHARE = 1 / 3;
 
 // Lowercase a word, and treat Russian ё as е.
 function normalize(word, lang) {
@@ -32,7 +34,7 @@ function readLists(folder, lang) {
 }
 
 // How hard each word is, from difficulty/<lang>.txt (written by
-// tools/rate-difficulty.py): { WORD: 'easy' | 'medium' | 'hard' | 'rare' }.
+// tools/rate-difficulty.py): { WORD: 'common' | 'rare' | 'obscure' }.
 function readDifficulty(lang) {
   const levels = {};
   for (const line of readLines(path.join(__dirname, 'difficulty', `${lang}.txt`))) {
@@ -94,22 +96,23 @@ function buildLanguage(lang, alphabet) {
   const words = [...kept].map(word => word.toUpperCase());
   const answers = [...kept].filter(word => !notAnswers.has(word)).map(word => word.toUpperCase());
 
-  // Sort the answers into levels by how hard they are. Without a
-  // difficulty file, cut them into thirds by how common they are.
+  // Sort the answers into common and rare. Obscure words are left out:
+  // they can still be guessed.
   const difficulty = readDifficulty(lang);
   const chosen = answers.slice(0, MAX_ANSWERS);
-  const levels = { easy: [], medium: [], hard: [] };
+  const rareFrom = chosen.length * (1 - RARE_SHARE);
+  const levels = { common: [], rare: [] };
   chosen.forEach((word, i) => {
-    const level = difficulty[word] ?? LEVELS[Math.floor((i * 3) / chosen.length)];
-    levels[level]?.push(word); // 'rare' words are left out: still guessable
+    const level = difficulty[word] ?? (i >= rareFrom ? 'rare' : 'common');
+    levels[level]?.push(word);
   });
-  const { easy, medium, hard } = levels;
+  const { common, rare } = levels;
 
   // Save the data for the bot.
   fs.mkdirSync(path.join(__dirname, 'words'), { recursive: true });
   fs.writeFileSync(
     path.join(__dirname, 'words', `${lang}.json`),
-    JSON.stringify({ easy, medium, hard, valid: words }, null, 2),
+    JSON.stringify({ common, rare, valid: words }, null, 2),
     'utf8',
   );
 
@@ -117,11 +120,11 @@ function buildLanguage(lang, alphabet) {
   fs.mkdirSync(path.join(__dirname, 'review'), { recursive: true });
   fs.writeFileSync(
     path.join(__dirname, 'review', `${lang}.txt`),
-    `EASY\n${toRows(easy)}\n\nMEDIUM\n${toRows(medium)}\n\nHARD\n${toRows(hard)}\n`,
+    `COMMON\n${toRows(common)}\n\nRARE\n${toRows(rare)}\n`,
     'utf8',
   );
 
-  console.log(`${lang}: ${easy.length} easy, ${medium.length} medium, ${hard.length} hard, ${words.length} valid`);
+  console.log(`${lang}: ${common.length} common, ${rare.length} rare, ${words.length} valid`);
 }
 
 for (const [lang, alphabet] of Object.entries(LANGUAGES)) {
