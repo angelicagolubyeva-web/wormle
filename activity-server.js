@@ -63,8 +63,13 @@ async function signIn(code) {
       code,
     }),
   });
-  const { access_token: accessToken } = await tokenResponse.json();
-  if (!accessToken) return null;
+  const token = await tokenResponse.json();
+  const accessToken = token.access_token;
+  if (!accessToken) {
+    // Usually a wrong CLIENT_SECRET or CLIENT_ID in .env.
+    console.error('Game window: Discord refused the sign-in:', token.error_description ?? token.error ?? token);
+    return null;
+  }
 
   const userResponse = await fetch(`${DISCORD_API}/users/@me`, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -220,6 +225,8 @@ async function handle(req, res) {
   // Discord's own examples call the server through /.proxy/; both work.
   const route = url.pathname.replace(/^\/\.proxy/, '');
 
+  if (req.method === 'GET' && route === '/') console.log('Game window: page opened');
+
   if (req.method === 'GET' && STATIC[route]) {
     const [file, type] = STATIC[route];
     let body = fs.readFileSync(path.join(__dirname, file));
@@ -250,6 +257,17 @@ function startActivityServer(port) {
       console.error('Game window error:', error);
       if (!res.headersSent) send(res, 500, { error: 'Something went wrong. Please try again.' });
     });
+  });
+  // If the port is taken (often by another copy of the bot still running),
+  // say so plainly and keep the bot going without the window.
+  server.on('error', error => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(`Game window: port ${port} is already in use, so the window is off. `
+        + 'Another copy of the bot is probably still running: close its Terminal window or press Ctrl+C in it. '
+        + `To see what is using the port, run: lsof -i :${port}`);
+    } else {
+      console.error('Game window could not start:', error);
+    }
   });
   server.listen(port, () => console.log(`Game window running at http://localhost:${port}`));
   return server;
