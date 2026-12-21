@@ -1,7 +1,8 @@
 // Saves games and player stats to JSON files so they survive a bot restart.
 //   wormle-data.json     every board, keyed by its message ID
 //   wormle-players.json  every player's stats and profile setting, keyed by user ID
-// Both hold Discord IDs, so they are in .gitignore and never committed.
+//   wormle-window.json   each player's game in the game window, keyed by user ID
+// All of them hold Discord IDs, so they are in .gitignore and never committed.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -70,6 +71,19 @@ function findActiveGame(channelId, userId) {
   return found;
 }
 
+// ---------- Games in the game window (one per player) ----------
+
+const windowGames = jsonFile('wormle-window.json');
+
+function getWindowGame(userId) {
+  return windowGames.data[userId];
+}
+
+function saveWindowGame(userId, game) {
+  windowGames.data[userId] = game;
+  windowGames.save();
+}
+
 // ---------- Players ----------
 
 const players = jsonFile('wormle-players.json');
@@ -87,4 +101,8 @@ function savePlayer(userId, player) {
   players.save();
 }
 
-module.exports = { getGame, saveGame, findActiveGame, getPlayer, allPlayers, savePlayer };
+module.exports = {
+  getGame, saveGame, findActiveGame,
+  getWindowGame, saveWindowGame,
+  getPlayer, allPlayers, savePlayer,
+};

@@ -10,6 +10,22 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 4. Register the slash commands: `npm run deploy`.
 5. Start the bot: `npm start`.
 
+## The game window
+
+Wormle can also open in its own window inside Discord (a Discord *Activity*), like Wordle does, with a keyboard you can click or type on. Games there count towards the same stats and leaderboards. Every `/wormle` command then gets a **🪟 Play in a window** button, and the window also opens from Discord's app launcher (the rocket button by the message box).
+
+The window is a small web page that the bot serves on your computer. Discord needs a public `https://` address for it, and [Tailscale Funnel](https://tailscale.com/kb/1223/tailscale-funnel) gives you one for free that stays the same. Like the bot itself, it only works while your Mac is on.
+
+1. **Client secret.** In the [Developer Portal](https://discord.com/developers/applications), open your app > **OAuth2**. Copy the **Client Secret** into `.env` as `CLIENT_SECRET`. Under **Redirects**, add `https://127.0.0.1` and save (Discord wants one, even though Wormle doesn't use it).
+2. **Tailscale.** Install [Tailscale](https://tailscale.com/download) and sign in (the free Personal plan is enough). In Terminal, run `tailscale funnel --bg 3000` and follow the link it prints to allow Funnel the first time. It shows your address, something like `https://your-mac.tail1234.ts.net`. Run `tailscale funnel status` to see it again. If `tailscale` isn't found, use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead.
+3. **URL mapping.** In the Developer Portal, go to **Activities** > **URL Mappings** and set the `/` prefix to your address without `https://` (for example `your-mac.tail1234.ts.net`).
+4. **Turn it on.** Go to **Activities** > **Settings** and enable Activities. Under **Installation**, tick both **User Install** and **Guild Install**.
+5. Run `npm install`, `npm run deploy` and `npm start`. You should see `Game window running at http://localhost:3000`.
+
+While the app is new, Discord may only let you and your app's developer team (or App Testers) open the window. If friends can't open it, add them under **App Testers** in the Developer Portal.
+
+To change the window, edit the files in `activity/`. `npm start` rebuilds it each time.
+
 ## Playing
 
 | Command | Game |
@@ -20,6 +36,7 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 | `/wormle-puzzle` | Pick a letter puzzle (double letters, a letter used 3 times...). Optional `language` |
 | `/profile view` | Your stats: games played and won, streaks, and how many wins took 1, 2... 6 guesses. Add `user` to see someone else's |
 | `/profile privacy` | Make your profile public (the default) or private. Private profiles can't be viewed by others and are left off leaderboards |
+| **🪟 Play in a window** | Opens the game window (see above), starting on the same language and theme |
 | `/leaderboard` | The server's best players. `ranking`: most wins (default), most games, best win rate, fewest guesses per win, longest streak |
 
 Every command answers with **Easy**, **Medium** and **Hard** buttons:
@@ -40,6 +57,9 @@ Every finished game counts towards your stats. Abandoning a game after your firs
 | `wormle.js` | The Discord side of the game: the board message, buttons, guess window and guesses typed in the chat |
 | `stats.js` | Player stats and leaderboard rankings |
 | `players.js` | The Discord side of stats: `/profile` and `/leaderboard` |
+| `activity-server.js` | The game window's web server: signs players in through Discord and runs their games |
+| `activity/` | The game window's page: `index.html`, `style.css` and `main.js` |
+| `build-activity.js` | Bundles `activity/main.js` for the browser (run by `npm start`) |
 | `game.js` | The game rules: picking a word, scoring guesses, winning and losing |
 | `languages.js` | Languages and levels. Add new ones here |
 | `themes.js` | Themed games: topic themes from `themes/<language>/<theme>.txt` (one word per line) and letter-pattern puzzles picked from the normal answers |

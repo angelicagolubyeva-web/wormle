@@ -3,6 +3,7 @@ const { Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js'
 
 const { startWormle, handleWormleComponent, handleTypedGuess, isWormleCommand } = require('./wormle');
 const { handleProfile, handleLeaderboard } = require('./players');
+const { startActivityServer, activityEnabled } = require('./activity-server');
 
 // GuildMessages and MessageContent let players type guesses into the chat.
 // MessageContent must also be switched on in the Discord Developer Portal
@@ -55,6 +56,13 @@ async function sendErrorMessage(interaction) {
     : interaction.reply(message);
 
   await send.catch(console.error);
+}
+
+// The game window (a Discord Activity) runs only once CLIENT_SECRET is set.
+if (activityEnabled()) {
+  startActivityServer(Number(process.env.ACTIVITY_PORT) || 3000);
+} else {
+  console.log('Game window is off: add CLIENT_SECRET to .env to turn it on (see README).');
 }
 
 client.login(process.env.DISCORD_TOKEN);

@@ -27,6 +27,7 @@ const {
 } = require('./game');
 const { getGame, saveGame, findActiveGame } = require('./storage');
 const { recordGame } = require('./players');
+const { setPendingSettings, activityEnabled } = require('./activity-server');
 const { renderGameImage } = require('./game-image');
 
 // Button and modal IDs. Every one starts with "wormle_".
@@ -36,6 +37,7 @@ const IDS = {
   playAgain: 'wormle_new',
   submit: 'wormle_submit',
   level: 'wormle_level',   // followed by :<level>:<language>:<theme or ->
+  window: 'wormle_window', // followed by :<language>:<theme or ->
 };
 
 // ---------- Building the board message ----------
@@ -164,8 +166,21 @@ function buildLevelPicker({ language, theme }) {
     `${level.emoji} ${level.name}`,
     ButtonStyle.Secondary,
   ));
+  const rows = [new ActionRowBuilder().addComponents(buttons)];
 
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(buttons)] };
+  // The game window, when it is set up (see activity-server.js).
+  if (activityEnabled()) {
+    embed.setDescription(`${embed.data.description}
+
+Or play in a game window with a keyboard you can click.`);
+    rows.push(new ActionRowBuilder().addComponents(button(
+      `${IDS.window}:${language}:${theme ?? '-'}`,
+      '🪟 Play in a window',
+      ButtonStyle.Primary,
+    )));
+  }
+
+  return { embeds: [embed], components: rows };
 }
 
 // The language a command plays in: /wormle-german is German, and so on.
@@ -221,6 +236,14 @@ async function handleWormleComponent(interaction) {
 
   if (interaction.customId.startsWith(`${IDS.level}:`)) {
     await startFromPicker(interaction);
+    return true;
+  }
+
+  // Opens the game window for whoever pressed it, on the same settings.
+  if (interaction.customId.startsWith(`${IDS.window}:`)) {
+    const [, language, theme] = interaction.customId.split(':');
+    setPendingSettings(interaction.user.id, { language, theme: theme === '-' ? null : theme });
+    await interaction.launchActivity();
     return true;
   }
 
