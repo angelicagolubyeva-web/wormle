@@ -50,9 +50,6 @@ function describeSettings(game) {
 
 function statusText(game) {
   let text = `Guess the five-letter word!\nAttempts: ${game.guesses.length}/${MAX_GUESSES}`;
-  if (game.level === 'hard' && !game.finished) {
-    text += '\n🔴 Hard: every green and yellow letter must be used in your next guess.';
-  }
 
   if (game.finished) {
     text += isWon(game)

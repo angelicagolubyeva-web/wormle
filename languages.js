@@ -3,6 +3,8 @@
 // entry below. The /wormle command picks up the new choice automatically
 // (re-run `npm run deploy` so Discord sees it).
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { buildThemes } = require('./themes');
 
 const LANGUAGES = {
@@ -47,13 +49,15 @@ const LANGUAGES = {
 };
 
 // Difficulty levels. Players pick one with a button before every game.
-// game.js decides which answers each level gets; hard also has to use
-// every hint (see makeGuess).
+// Each level is about how hard the words are: words/<language>.json has a
+// list for each, sorted by build-words.js (English uses learner levels, see
+// tools/rate-difficulty.py).
 const LEVELS = {
-  easy: { name: 'Easy', emoji: '🟢', about: 'everyday words' },
-  medium: { name: 'Medium', emoji: '🟡', about: 'less common words' },
-  hard: { name: 'Hard', emoji: '🔴', about: 'rare words, and every hint you find must be used in your next guess' },
+  easy: { name: 'Easy', emoji: '🟢', about: 'everyday words anyone knows, like APPLE' },
+  medium: { name: 'Medium', emoji: '🟡', about: 'trickier words, like SWORD' },
+  hard: { name: 'Hard', emoji: '🔴', about: 'rare, complex words, like ADAGE' },
 };
+const LEVEL_ORDER = Object.keys(LEVELS);
 
 // Themed word lists live in themes.js and the themes/ folder.
 const THEMES = buildThemes(LANGUAGES);
@@ -61,16 +65,39 @@ const THEMES = buildThemes(LANGUAGES);
 // Every word a player may guess in each language: the full dictionary plus
 // any themed answers, so an answer is never rejected as "not a word".
 // Built once at startup; a Set makes each lookup instant.
-// RANK gives each word's place in the frequency list (0 = most common),
-// so any list of answers can be sorted from easy to hard.
 const GUESSABLE = {};
-const RANK = {};
+// How hard each word is, for sorting themes: { WORD: { level, order } }.
+// The answer lists say it first; difficulty/<language>.txt covers theme
+// words that aren't answers; anything else counts as hard.
+const DIFFICULTY = {};
+
 for (const [code, language] of Object.entries(LANGUAGES)) {
   GUESSABLE[code] = new Set([
     ...language.words.valid,
     ...Object.values(THEMES).flatMap(theme => theme.words[code] ?? []),
   ]);
-  RANK[code] = new Map(language.words.valid.map((word, i) => [word, i]));
+
+  const rated = new Map();
+  const file = path.join(__dirname, 'difficulty', `${code}.txt`);
+  if (fs.existsSync(file)) {
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      const [word, level] = line.trim().split(' ');
+      if (LEVELS[level]) rated.set(word, level);
+    }
+  }
+  for (const level of LEVEL_ORDER) {
+    for (const word of language.words[level]) rated.set(word, level);
+  }
+
+  // Within a level, more common words (earlier in valid) come first.
+  const rank = new Map(language.words.valid.map((word, i) => [word, i]));
+  DIFFICULTY[code] = word => {
+    const level = rated.get(word) ?? 'hard';
+    return { level, order: LEVEL_ORDER.indexOf(level) * 1e6 + (rank.get(word) ?? 1e5) };
+  };
 }
 
-module.exports = { LANGUAGES, LEVELS, THEMES, GUESSABLE, RANK };
+const levelOf = (code, word) => DIFFICULTY[code](word).level;
+const difficultyOrder = (code, word) => DIFFICULTY[code](word).order;
+
+module.exports = { LANGUAGES, LEVELS, LEVEL_ORDER, THEMES, GUESSABLE, levelOf, difficultyOrder };

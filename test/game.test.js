@@ -72,7 +72,7 @@ test('every theme answer is valid and guessable', () => {
 
 test('names are not words, and plurals are guesses but never answers', () => {
   const english = LANGUAGES.en.words;
-  const answers = new Set([...english.easy, ...english.hard]);
+  const answers = new Set([...english.easy, ...english.medium, ...english.hard]);
   assert.ok(!GUESSABLE.en.has('HENRY'));
   assert.ok(GUESSABLE.en.has('YEARS'));
   assert.ok(!answers.has('YEARS'));
@@ -102,17 +102,19 @@ test('every English theme has enough words and no repeats', () => {
 
 test('answers are plain dictionary forms', () => {
   const russian = LANGUAGES.ru.words;
-  const answers = new Set([...russian.easy, ...russian.hard]);
+  const answers = new Set([...russian.easy, ...russian.medium, ...russian.hard]);
   assert.ok(GUESSABLE.ru.has('ЭТОГО'));
   assert.ok(!answers.has('ЭТОГО'));
   assert.ok(answers.has('ЖИЗНЬ'));
 });
 
-test('levels get different words, easy the most common', () => {
+test('levels get different words, by how hard they are', () => {
   const { answerList } = require('../game');
   const easy = answerList({ language: 'en', level: 'easy' });
   const hard = answerList({ language: 'en', level: 'hard' });
-  assert.ok(easy.includes('THERE') && !hard.includes('THERE'));
+  // Easy is everyday words, hard is rare, complex ones.
+  assert.ok(easy.includes('APPLE') && !hard.includes('APPLE'));
+  assert.ok(hard.includes('ADAGE') && !easy.includes('ADAGE'));
   assert.ok(!easy.some(word => hard.includes(word)));
   // Every theme and puzzle has words at every level.
   for (const [id, theme] of Object.entries(THEMES)) {
@@ -122,18 +124,8 @@ test('levels get different words, easy the most common', () => {
   }
 });
 
-test('hard level makes you use every hint', () => {
+test('there is no extra guessing rule on hard', () => {
   const game = newGame({ language: 'en', level: 'hard' }, 'player');
-  game.word = 'CLOUD';
-  assert.ok(makeGuess(game, 'CRANE').ok);              // C is green
-  assert.strictEqual(makeGuess(game, 'BLOOD').ok, false); // C left its spot
-  assert.ok(makeGuess(game, 'CHILD').ok);              // L and D now yellow/green
-  assert.strictEqual(makeGuess(game, 'CHIMP').ok, false); // must keep D in place
-  assert.ok(makeGuess(game, 'CLOUD').ok && isWon(game));
-});
-
-test('easy and medium have no hint rule', () => {
-  const game = newGame({ language: 'en', level: 'medium' }, 'player');
   game.word = 'CLOUD';
   assert.ok(makeGuess(game, 'CRANE').ok);
   assert.ok(makeGuess(game, 'BLOOD').ok);

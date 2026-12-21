@@ -20,9 +20,9 @@ A Wordle-style word game for Discord, in English, Russian, Ukrainian and German,
 
 Every command answers with **Easy**, **Medium** and **Hard** buttons:
 
-- 🟢 Easy: the most common words
-- 🟡 Medium: less common words
-- 🔴 Hard: rare words, and every green or yellow letter must be used in the next guess
+- 🟢 Easy: everyday words anyone knows, like APPLE
+- 🟡 Medium: trickier words, like SWORD
+- 🔴 Hard: rare, complex words, like ADAGE
 
 Press **Enter a guess** to type a word; you get six tries. Only the player who started a board can play on it. After changing commands, themes or languages, run `npm run deploy`.
 
@@ -40,17 +40,18 @@ Press **Enter a guess** to type a word; you get six tries. Only the player who s
 | `deploy-commands.js` | Registers the slash commands with Discord |
 | `build-words.js` | Builds `words/*.json` and `review/*.txt` from the frequency lists in `raw/` |
 | `tools/find-exclusions.py` | Finds names, plurals, verb forms and so on for `blocklist/` and `not-answers/` |
+| `tools/rate-difficulty.py` | Rates how hard each English word is, for `difficulty/en.txt` |
 
 ## Word lists
 
-`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (easy, hard and the full list of allowed guesses) and a readable `review/<lang>.txt`.
+`npm run build-words` turns `raw/<lang>_50k.txt` into `words/<lang>.json` (easy, medium, hard and the full list of allowed guesses) and a readable `review/<lang>.txt`.
 
 Two folders decide which words are left out:
 
 - `blocklist/`: words that are never allowed, not even as a guess. `<lang>-names.txt` holds names (HENRY, PARIS) and `<lang>-unknown.txt` holds words no dictionary knows (DOESN, and Russian words in the Ukrainian list).
 - `not-answers/`: words you can still guess but that are never the answer, so every answer is a plain dictionary form: `<lang>-plurals.txt`, `<lang>-verb-forms.txt` (GOING, TAKEN, KOMMT, ЗНАЮТ), `<lang>-word-forms.txt` (other forms: OLDER, GUTEN, ЭТОГО, НОВАЯ), `<lang>-abbreviations.txt` (also slang), `<lang>-swears.txt`, and `de-maybe-names.txt` (German words that are probably names).
 
-Easy gets the most common 40% of the answers and hard the rest.
+Levels are about how hard a word is. For English, `difficulty/en.txt` rates every word: words learners meet early (CEFR A1-A2, like APPLE) are easy, B1-B2 medium, C1-C2 hard, and words the CEFR lists don't have are rated by how common they are across books, news and the web. Very rare words are left out of the answers but can still be guessed. The other languages are cut into thirds by how common their words are. To rate again, see the top of `tools/rate-difficulty.py`. To move a word yourself, change its level in `difficulty/en.txt` and rebuild.
 
 The `<lang>-*.txt` files are made by `tools/find-exclusions.py`, which checks every word against real dictionaries (see the top of that file for what it needs). To remove a word by hand, add it to `blocklist/<lang>.txt` or `not-answers/<lang>.txt`, then rebuild.
 

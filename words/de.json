@@ -529,7 +529,9 @@
     "FRECH",
     "MÜNZE",
     "MINUS",
-    "FIRST",
+    "FIRST"
+  ],
+  "medium": [
     "TAFEL",
     "RUDER",
     "SELBE",
@@ -635,9 +637,7 @@
     "SCHAF",
     "ALIEN",
     "HÜFTE",
-    "SAMEN"
-  ],
-  "hard": [
+    "SAMEN",
     "HAUCH",
     "ÄRMEL",
     "POWER",
@@ -1061,7 +1061,9 @@
     "URALT",
     "FEGEN",
     "LODGE",
-    "ORGEL",
+    "ORGEL"
+  ],
+  "hard": [
     "BRÜHE",
     "PANDA",
     "DUZEN",
