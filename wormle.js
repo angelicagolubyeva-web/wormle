@@ -1,5 +1,5 @@
 // Everything Discord-facing about Wormle: the board message, its buttons,
-// and the guess window.
+// the guess window and guesses typed into the chat.
 
 const {
   ActionRowBuilder,
@@ -25,7 +25,8 @@ const {
   makeGuess,
   isWon,
 } = require('./game');
-const { getGame, saveGame } = require('./storage');
+const { getGame, saveGame, findActiveGame } = require('./storage');
+const { recordGame } = require('./players');
 const { renderGameImage } = require('./game-image');
 
 // Button and modal IDs. Every one starts with "wormle_".
@@ -50,6 +51,8 @@ function describeSettings(game) {
 
 function statusText(game) {
   let text = `Guess the five-letter word!\nAttempts: ${game.guesses.length}/${MAX_GUESSES}`;
+
+  if (!game.finished) text += '\n\nType your guess in the chat, or press **Enter a guess**.';
 
   if (game.finished) {
     text += isWon(game)
@@ -117,6 +120,20 @@ function buildGuessModal() {
     .setCustomId(IDS.submit)
     .setTitle('Make your guess')
     .addLabelComponents(label);
+}
+
+// Starts a game on a board message. The board's channel and server are
+// kept with the game, for typed guesses and leaderboards.
+function placeGame(messageId, game, interaction) {
+  game.channelId = interaction.channelId;
+  game.guildId = interaction.guildId;
+  saveGame(messageId, game);
+}
+
+// Saves a game after a move, and adds it to the player's stats once it ends.
+function updateGame(messageId, game) {
+  recordGame(game);
+  saveGame(messageId, game);
 }
 
 // A message only the clicking player can see.
@@ -192,7 +209,7 @@ async function startFromPicker(interaction) {
     return;
   }
 
-  saveGame(interaction.message.id, game);
+  placeGame(interaction.message.id, game, interaction);
   await interaction.update(buildMessage(game));
 }
 
@@ -229,14 +246,14 @@ async function handleWormleComponent(interaction) {
         await whisper(interaction, 'Could not start a new game with those settings.');
         break;
       }
-      saveGame(messageId, fresh);
+      placeGame(messageId, fresh, interaction);
       await interaction.update(buildMessage(fresh));
       break;
     }
 
     case IDS.abandon:
       game.finished = true;
-      saveGame(messageId, game);
+      updateGame(messageId, game);
       await interaction.update(buildMessage(game));
       break;
 
@@ -256,7 +273,7 @@ async function handleWormleComponent(interaction) {
         await whisper(interaction, result.reason);
         break;
       }
-      saveGame(messageId, game);
+      updateGame(messageId, game);
       await interaction.update(buildMessage(game)); // redraw the board
       break;
     }
@@ -265,4 +282,41 @@ async function handleWormleComponent(interaction) {
   return true;
 }
 
-module.exports = { startWormle, handleWormleComponent, isWormleCommand };
+// ---------- Guesses typed into the chat ----------
+
+// Any letters at all, so guesses in every language are caught.
+const LOOKS_LIKE_GUESS = /^\p{L}{5}$/u;
+
+// How long a "not in the word list" note stays before it tidies itself away.
+const NOTE_SECONDS = 6;
+
+// Runs for every message the bot can see. A five-letter word from a player
+// with an unfinished board in this channel is played as a guess, and the
+// typed message is deleted so the chat stays tidy (if the bot is allowed
+// to: it needs the Manage Messages permission).
+async function handleTypedGuess(message) {
+  if (message.author.bot || !message.inGuild()) return;
+
+  const text = message.content.trim();
+  if (!LOOKS_LIKE_GUESS.test(text)) return;
+
+  const active = findActiveGame(message.channelId, message.author.id);
+  if (!active) return;
+  const { messageId, game } = active;
+
+  const result = makeGuess(game, normalizeGuess(text, game.language));
+  if (!result.ok) {
+    const note = await message.reply({ content: result.reason, allowedMentions: { repliedUser: false } });
+    setTimeout(() => {
+      note.delete().catch(() => {});
+      message.delete().catch(() => {});
+    }, NOTE_SECONDS * 1000);
+    return;
+  }
+
+  updateGame(messageId, game);
+  await message.channel.messages.edit(messageId, buildMessage(game)); // redraw the board
+  await message.delete().catch(() => {}); // fine if the bot can't delete
+}
+
+module.exports = { startWormle, handleWormleComponent, handleTypedGuess, isWormleCommand };

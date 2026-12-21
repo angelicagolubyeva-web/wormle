@@ -8,6 +8,7 @@
 require('dotenv').config({ quiet: true });
 const { REST, Routes, SlashCommandBuilder } = require('discord.js');
 const { LANGUAGES, THEMES } = require('./languages');
+const { BOARDS } = require('./stats');
 
 // Turns { en: { name: 'English' } } into Discord choices.
 function choices(table) {
@@ -48,6 +49,32 @@ const commands = [
 
   themedCommand('theme', 'Start a Wormle game with a theme, like music or animals', 'topic'),
   themedCommand('puzzle', 'Start a Wormle game with a letter puzzle, like double letters', 'puzzle'),
+
+  new SlashCommandBuilder()
+    .setName('profile')
+    .setDescription('Wormle stats and profiles')
+    .addSubcommand(sub => sub
+      .setName('view')
+      .setDescription('See your Wormle stats, or another player’s')
+      .addUserOption(option => option
+        .setName('user')
+        .setDescription('Whose profile (yours if you leave it out)')))
+    .addSubcommand(sub => sub
+      .setName('privacy')
+      .setDescription('Choose who can see your profile')
+      .addStringOption(option => option
+        .setName('setting')
+        .setDescription('Public: anyone, and you’re on leaderboards. Private: only you')
+        .setRequired(true)
+        .addChoices({ name: 'Public', value: 'public' }, { name: 'Private', value: 'private' }))),
+
+  new SlashCommandBuilder()
+    .setName('leaderboard')
+    .setDescription('See the best Wormle players in this server')
+    .addStringOption(option => option
+      .setName('ranking')
+      .setDescription('What to rank by (most wins if you leave it out)')
+      .addChoices(...choices(BOARDS))),
 ].map(command => command.toJSON());
 
 const { DISCORD_TOKEN, CLIENT_ID, GUILD_ID } = process.env;
