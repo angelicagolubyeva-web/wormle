@@ -1,9 +1,9 @@
 require('dotenv').config({ quiet: true });
-const { Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
+const { ApplicationFlagsBitField, Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
 
 const { startWormle, handleWormleComponent, handleTypedGuess, isWormleCommand } = require('./wormle');
 const { handleProfile, handleLeaderboard } = require('./players');
-const { startActivityServer, activityEnabled } = require('./activity-server');
+const { startActivityServer, activityEnabled, setActivitiesOn } = require('./activity-server');
 
 // GuildMessages and MessageContent let players type guesses into the chat.
 // MessageContent must also be switched on in the Discord Developer Portal
@@ -19,8 +19,22 @@ const COMMANDS = {
   leaderboard: handleLeaderboard,
 };
 
-client.once(Events.ClientReady, readyClient => {
+client.once(Events.ClientReady, async readyClient => {
   console.log(`Logged in as ${readyClient.user.tag}!`);
+
+  // The "Play in a window" button only shows once Activities are switched on
+  // for the app in the Developer Portal.
+  if (activityEnabled()) {
+    const application = await readyClient.application.fetch().catch(() => null);
+    if (application) {
+      const on = application.flags.has(ApplicationFlagsBitField.Flags.Embedded);
+      setActivitiesOn(on);
+      if (!on) {
+        console.log('Game window: Activities are off for this app, so the window button is hidden. '
+          + 'Turn them on in the Developer Portal (your app > Activities > Settings), then restart the bot.');
+      }
+    }
+  }
 });
 
 client.on(Events.InteractionCreate, async interaction => {
