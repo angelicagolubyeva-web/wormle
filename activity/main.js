@@ -8,6 +8,12 @@ import { DiscordSDK } from '@discord/embedded-app-sdk';
 const CLIENT_ID = document.body.dataset.clientId;
 const STATE_CLASS = { '🟩': 'correct', '🟨': 'present', '⬛': 'absent' };
 
+// How the letters of a guess are revealed, one after another (seconds).
+// Keep FLIP in step with the flip animation in style.css.
+const FLIP = 0.5;      // how long one tile takes to turn over
+const STAGGER = 0.3;   // pause before the next tile starts
+const REVEAL_MS = (STAGGER * 4 + FLIP) * 1000;
+
 const $ = id => document.getElementById(id);
 
 let discord;
@@ -125,6 +131,7 @@ function themesFor(kind) {
 
 function renderStart() {
   $('settings-label').textContent = '';
+  $('abandon').hidden = true;
   $('start').hidden = false;
   $('game').hidden = true;
   setMessage('');
@@ -189,28 +196,42 @@ async function startGame(settings) {
 
 // ---------- The board ----------
 
-function renderBoard() {
+// Draws the whole board. Only the row in revealRow (if any) flips over;
+// rows guessed before stay still.
+function renderBoard(revealRow = -1) {
   const rows = [];
   for (let r = 0; r < game.maxGuesses; r++) {
     const row = el('div', 'row');
     const played = game.rows[r];
-    const current = !played && !game.finished && r === game.rows.length;
 
     for (let c = 0; c < 5; c++) {
       const tile = el('div', 'tile');
       if (played) {
         tile.textContent = played.guess[c];
         tile.classList.add(STATE_CLASS[played.states[c]]);
-        tile.style.animationDelay = `${c * 0.08}s`;
-      } else if (current && typed[c]) {
-        tile.textContent = typed[c];
-        tile.classList.add('typed');
+        if (r === revealRow) {
+          tile.classList.add('reveal');
+          tile.style.animationDelay = `${c * STAGGER}s`;
+        }
       }
       row.append(tile);
     }
     rows.push(row);
   }
   $('board').replaceChildren(...rows);
+}
+
+// Shows the letters typed so far in the current row. Only a newly typed
+// letter pops; the others are left alone.
+function renderTyped() {
+  const row = $('board').children[game.rows.length];
+  if (!row) return;
+  [...row.children].forEach((tile, c) => {
+    const letter = typed[c] ?? '';
+    if (tile.textContent === letter) return;
+    tile.textContent = letter;
+    tile.classList.toggle('typed', Boolean(letter));
+  });
 }
 
 function keyButton(label, key, wide) {
@@ -246,6 +267,7 @@ function renderKeyboard() {
     rows.push(row);
   }
   $('keyboard').replaceChildren(...rows);
+  document.documentElement.style.setProperty('--key-rows', rows.length);
 }
 
 function renderResult(profile) {
@@ -300,8 +322,19 @@ function renderGame(profile) {
   $('start').hidden = true;
   $('game').hidden = false;
   $('settings-label').textContent = settingsLabel(game);
-  setMessage(game.finished ? '' : 'Type or tap your guess');
+  setMessage('');
   renderBoard();
+  renderKeyboard();
+  renderResult(profile);
+}
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// After a guess: flip the new row letter by letter, then colour the
+// keyboard and show the result, as Wordle does.
+async function revealGuess(profile) {
+  renderBoard(game.rows.length - 1);
+  await wait(REVEAL_MS);
   renderKeyboard();
   renderResult(profile);
 }
@@ -329,7 +362,7 @@ async function submit() {
     }
     game = data.game;
     typed = '';
-    renderGame(data.profile);
+    await revealGuess(data.profile);
   } finally {
     busy = false;
   }
@@ -343,7 +376,7 @@ function press(key) {
   else if (/^\p{L}$/u.test(key) && typed.length < 5) typed += key.toUpperCase();
   else return;
 
-  renderBoard();
+  renderTyped();
 }
 
 document.addEventListener('keydown', event => {
